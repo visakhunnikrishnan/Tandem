@@ -1,0 +1,18 @@
+[build-system]
+requires = ["setuptools>=68.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "tandem"
+version = "0.1.0"
+description = "Control multiple Macs with one keyboard and trackpad over your local network"
+requires-python = ">=3.10"
+dependencies = [
+    "pyobjc-core>=10.0",
+    "pyobjc-framework-Cocoa>=10.0",
+    "pyobjc-framework-Quartz>=10.0",
+    "zeroconf>=0.131.0",
+]
+
+[project.scripts]
+tandem = "tandem.__main__:main"
