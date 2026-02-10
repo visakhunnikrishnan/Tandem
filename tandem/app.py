@@ -95,6 +95,7 @@ class TandemApp:
 
         self._connecting_lock = threading.Lock()
         self._connected = threading.Event()
+        self._is_initiator = False
         self._shutting_down = False
 
     def run(self) -> None:
@@ -205,6 +206,7 @@ class TandemApp:
 
     def _setup_connection(self, sock: socket.socket, is_initiator: bool) -> None:
         """Initialize the PeerConnection and perform handshake."""
+        self._is_initiator = is_initiator
         conn = PeerConnection(
             sock=sock,
             on_message=self._on_message,
@@ -215,10 +217,12 @@ class TandemApp:
         self.peer_connection = conn
         conn.start()
 
-        # Send HELLO
-        hello = HelloMessage(hostname=self.config.hostname)
-        conn.send(hello)
-        log.info("Sent HELLO (initiator=%s)", is_initiator)
+        if is_initiator:
+            # Only the initiator sends HELLO; acceptor waits for it
+            conn.send(HelloMessage(hostname=self.config.hostname))
+            log.info("Sent HELLO (initiator)")
+        else:
+            log.info("Accepted connection, waiting for HELLO")
 
     # --- Message handling ---
 
