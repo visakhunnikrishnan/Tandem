@@ -49,6 +49,9 @@ class MessageType(enum.IntEnum):
     KEY_UP = 0x31
     FLAGS_CHANGED = 0x32
 
+    # Gesture (raw CGEvent data)
+    GESTURE_EVENT = 0x35
+
     # Clipboard
     CLIPBOARD_DATA = 0x40
 
@@ -253,6 +256,17 @@ class FlagsChangedMessage(Message):
 
 
 @dataclass
+class GestureEventMessage(Message):
+    """Raw serialized CGEvent for gesture forwarding."""
+
+    event_data: bytes = b""
+    msg_type: MessageType = MessageType.GESTURE_EVENT
+
+    def to_payload(self) -> bytes:
+        return struct.pack("!I", len(self.event_data)) + self.event_data
+
+
+@dataclass
 class ClipboardDataMessage(Message):
     """Clipboard content transfer."""
 
@@ -359,6 +373,11 @@ def deserialize(msg_type: MessageType, seq: int, payload: bytes) -> Message:
     if msg_type == MessageType.FLAGS_CHANGED:
         keycode, flags = struct.unpack_from("!HQ", payload, 0)
         return FlagsChangedMessage(seq=seq, keycode=keycode, flags=flags)
+
+    if msg_type == MessageType.GESTURE_EVENT:
+        data_len = struct.unpack_from("!I", payload, 0)[0]
+        event_data = payload[4 : 4 + data_len]
+        return GestureEventMessage(seq=seq, event_data=event_data)
 
     if msg_type == MessageType.CLIPBOARD_DATA:
         ct_len = struct.unpack_from("!B", payload, 0)[0]

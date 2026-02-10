@@ -28,6 +28,18 @@ _TAP_EVENTS = (
     Quartz.kCGEventFlagsChanged,
 )
 
+# Trackpad gesture event types (semi-private, correspond to NSEvent types)
+_GESTURE_EVENT_TYPES = (
+    29,  # NSEventTypeGesture (generic trackpad gesture)
+    30,  # NSEventTypeMagnify (pinch to zoom)
+    31,  # NSEventTypeSwipe (three/four-finger swipe)
+    18,  # NSEventTypeRotate (two-finger rotate)
+    19,  # NSEventTypeBeginGesture
+    20,  # NSEventTypeEndGesture
+    32,  # NSEventTypeSmartMagnify (double-tap zoom)
+    34,  # NSEventTypePressure (force touch)
+)
+
 
 class EdgeDetector:
     """Detects when the cursor dwells at a screen edge.
@@ -135,6 +147,8 @@ class InputCapture:
         # Build event mask from all event types we care about
         mask = 0
         for etype in _TAP_EVENTS:
+            mask |= 1 << etype
+        for etype in _GESTURE_EVENT_TYPES:
             mask |= 1 << etype
 
         self._tap = Quartz.CGEventTapCreate(

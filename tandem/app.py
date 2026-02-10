@@ -26,6 +26,7 @@ from tandem.protocol import (
     ControlReleaseMessage,
     ControlRequestMessage,
     FlagsChangedMessage,
+    GestureEventMessage,
     HelloAckMessage,
     HelloMessage,
     KeyEventMessage,
@@ -97,6 +98,10 @@ class TandemApp:
         self._connected = threading.Event()
         self._is_initiator = False
         self._shutting_down = False
+
+        # Cursor park position (where to lock cursor while CONTROLLING)
+        self._park_x = self.screen_bounds.center_x
+        self._park_y = self.screen_bounds.center_y
 
     def run(self) -> None:
         """Start the application. Blocks on CFRunLoop (must be main thread)."""
@@ -246,6 +251,7 @@ class TandemApp:
             MessageType.KEY_DOWN: self._handle_key_event,
             MessageType.KEY_UP: self._handle_key_event,
             MessageType.FLAGS_CHANGED: self._handle_flags_changed,
+            MessageType.GESTURE_EVENT: self._handle_gesture,
             MessageType.CLIPBOARD_DATA: self._handle_clipboard,
             MessageType.PONG: self._handle_pong,
         }
@@ -431,7 +437,14 @@ class TandemApp:
         self.state.transition(ControlMode.CONTROLLING)
         self.capture.suppressing = True
 
-        # Hide cursor on this screen since it's now on the peer
+        # Park and hide cursor to prevent drift on multi-display setups
+        margin = 20.0
+        if self.config.switch_edge == "right":
+            self._park_x = self.screen_bounds.right - margin
+        else:
+            self._park_x = self.screen_bounds.left + margin
+        self._park_y = self.screen_bounds.center_y
+        warp_cursor(self._park_x, self._park_y)
         hide_cursor()
 
         # Send clipboard
@@ -478,6 +491,14 @@ class TandemApp:
         if mode == ControlMode.CONTROLLING:
             # Forward all events to peer
             self._forward_event(event_type, event)
+            # Warp cursor back to park position to prevent drift on external displays
+            if event_type in (
+                Quartz.kCGEventMouseMoved,
+                Quartz.kCGEventLeftMouseDragged,
+                Quartz.kCGEventRightMouseDragged,
+                Quartz.kCGEventOtherMouseDragged,
+            ):
+                warp_cursor(self._park_x, self._park_y)
             return True  # Suppress locally
 
         # CONTROLLED or DISCONNECTED - pass through
@@ -576,6 +597,12 @@ class TandemApp:
             flags = Quartz.CGEventGetFlags(event)
             conn.send(FlagsChangedMessage(keycode=keycode, flags=flags))
 
+        else:
+            # Forward unknown/gesture events as raw serialized CGEvent data
+            cf_data = Quartz.CGEventCreateData(None, event)
+            if cf_data:
+                conn.send(GestureEventMessage(event_data=bytes(cf_data)))
+
     # --- Input injection handlers (when we're being controlled) ---
 
     def _handle_mouse_move(self, msg: MouseMoveMessage) -> None:
@@ -626,6 +653,16 @@ class TandemApp:
         if self.state.mode != ControlMode.CONTROLLED:
             return
         self.injector.flags_changed(msg.keycode, msg.flags)
+
+    def _handle_gesture(self, msg: GestureEventMessage) -> None:
+        """Inject a raw gesture event from peer."""
+        if self.state.mode != ControlMode.CONTROLLED:
+            return
+        cf_data = Quartz.CFDataCreate(None, msg.event_data, len(msg.event_data))
+        if cf_data:
+            event = Quartz.CGEventCreateFromData(None, cf_data)
+            if event:
+                Quartz.CGEventPost(Quartz.kCGHIDEventTap, event)
 
     def _handle_clipboard(self, msg: ClipboardDataMessage) -> None:
         """Received clipboard data from peer."""
