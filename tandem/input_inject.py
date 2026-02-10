@@ -146,12 +146,12 @@ class InputInjector:
 
 def hide_cursor() -> None:
     """Hide the mouse cursor."""
-    Quartz.CGDisplayHideCursor(Quartz.kCGDirectMainDisplay)
+    Quartz.CGDisplayHideCursor(Quartz.CGMainDisplayID())
 
 
 def show_cursor() -> None:
     """Show the mouse cursor."""
-    Quartz.CGDisplayShowCursor(Quartz.kCGDirectMainDisplay)
+    Quartz.CGDisplayShowCursor(Quartz.CGMainDisplayID())
 
 
 def warp_cursor(x: float, y: float) -> None:

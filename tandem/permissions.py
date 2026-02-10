@@ -1,9 +1,15 @@
 """Accessibility permissions check."""
 
+import ctypes
+import ctypes.util
 import logging
 import sys
 
 log = logging.getLogger(__name__)
+
+_appserv_path = ctypes.util.find_library("ApplicationServices")
+_appserv = ctypes.cdll.LoadLibrary(_appserv_path)
+_appserv.AXIsProcessTrusted.restype = ctypes.c_bool
 
 
 def check_accessibility() -> bool:
@@ -12,9 +18,7 @@ def check_accessibility() -> bool:
     Required for CGEventTap to capture and inject input events.
     Returns True if granted, False otherwise.
     """
-    from ApplicationServices import AXIsProcessTrusted
-
-    trusted = AXIsProcessTrusted()
+    trusted = _appserv.AXIsProcessTrusted()
     if not trusted:
         log.warning("Accessibility permission NOT granted.")
         print(
