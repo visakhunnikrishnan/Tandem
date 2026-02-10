@@ -286,11 +286,11 @@ class TandemApp:
         pairing = load_pairing(peer_hostname)
         if pairing:
             log.info("Found saved pairing for %s", peer_hostname)
-            key, _ = pairing
+            key, salt = pairing
             nonce = generate_nonce()
             self._auth_nonce = nonce
             self._auth_key = key
-            conn.send(AuthChallengeMessage(nonce=nonce))
+            conn.send(AuthChallengeMessage(nonce=nonce, salt=salt))
         else:
             # Need new pairing - pause keepalive while user enters code on peer
             conn.keepalive_paused = True
@@ -305,7 +305,7 @@ class TandemApp:
             self._auth_salt = salt
             nonce = generate_nonce()
             self._auth_nonce = nonce
-            conn.send(AuthChallengeMessage(nonce=nonce))
+            conn.send(AuthChallengeMessage(nonce=nonce, salt=salt))
 
     def _handle_auth_challenge(self, msg: AuthChallengeMessage) -> None:
         """Received auth challenge - compute HMAC response."""
@@ -328,15 +328,15 @@ class TandemApp:
             # Run input() in a separate thread so we don't block the recv loop
             threading.Thread(
                 target=self._prompt_pairing_code,
-                args=(msg.nonce,),
+                args=(msg.nonce, msg.salt),
                 daemon=True,
             ).start()
 
-    def _prompt_pairing_code(self, nonce: bytes) -> None:
+    def _prompt_pairing_code(self, nonce: bytes, salt: bytes) -> None:
         """Prompt for pairing code on a separate thread."""
         try:
             code = input("Enter the pairing code shown on the other machine: ").strip()
-            key, salt = derive_key(code)
+            key, _ = derive_key(code, salt=salt)
             self._auth_key = key
             self._auth_salt = salt
 

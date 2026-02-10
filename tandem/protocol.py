@@ -121,13 +121,18 @@ class HelloAckMessage(Message):
 
 @dataclass
 class AuthChallengeMessage(Message):
-    """Server sends a random challenge nonce."""
+    """Server sends a random challenge nonce and salt for key derivation."""
 
     nonce: bytes = b""
+    salt: bytes = b""
     msg_type: MessageType = MessageType.AUTH_CHALLENGE
 
     def to_payload(self) -> bytes:
-        return struct.pack("!H", len(self.nonce)) + self.nonce
+        return (
+            struct.pack("!HH", len(self.nonce), len(self.salt))
+            + self.nonce
+            + self.salt
+        )
 
 
 @dataclass
@@ -300,9 +305,10 @@ def deserialize(msg_type: MessageType, seq: int, payload: bytes) -> Message:
         return HelloAckMessage(seq=seq, hostname=hostname, version=version)
 
     if msg_type == MessageType.AUTH_CHALLENGE:
-        nonce_len = struct.unpack_from("!H", payload, 0)[0]
-        nonce = payload[2 : 2 + nonce_len]
-        return AuthChallengeMessage(seq=seq, nonce=nonce)
+        nonce_len, salt_len = struct.unpack_from("!HH", payload, 0)
+        nonce = payload[4 : 4 + nonce_len]
+        salt = payload[4 + nonce_len : 4 + nonce_len + salt_len]
+        return AuthChallengeMessage(seq=seq, nonce=nonce, salt=salt)
 
     if msg_type == MessageType.AUTH_RESPONSE:
         digest_len = struct.unpack_from("!H", payload, 0)[0]
