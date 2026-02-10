@@ -45,6 +45,7 @@ class PeerConnection:
         self._send_lock = threading.Lock()
         self._running = False
         self._last_recv_time = time.monotonic()
+        self.keepalive_paused = False
 
         self._recv_thread: threading.Thread | None = None
         self._keepalive_thread: threading.Thread | None = None
@@ -160,7 +161,10 @@ class PeerConnection:
             if not self._running:
                 break
 
-            # Check for timeout
+            # Check for timeout (skip if paused during auth)
+            if self.keepalive_paused:
+                self._last_recv_time = time.monotonic()
+                continue
             elapsed = time.monotonic() - self._last_recv_time
             if elapsed > self._keepalive_timeout:
                 log.warning(

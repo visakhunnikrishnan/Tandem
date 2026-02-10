@@ -288,7 +288,8 @@ class TandemApp:
             self._auth_key = key
             conn.send(AuthChallengeMessage(nonce=nonce))
         else:
-            # Need new pairing
+            # Need new pairing - pause keepalive while user enters code on peer
+            conn.keepalive_paused = True
             code = generate_pairing_code()
             print(f"\n{'='*50}")
             print(f"  PAIRING CODE: {code}")
@@ -314,16 +315,35 @@ class TandemApp:
         if pairing:
             key, _ = pairing
             log.info("Using saved pairing for %s", peer_hostname)
+            digest = compute_hmac(key, msg.nonce)
+            self._auth_key = key
+            conn.send(AuthResponseMessage(hmac_digest=digest))
         else:
-            # Prompt for pairing code
+            # Pause keepalive while waiting for user input
+            conn.keepalive_paused = True
+            # Run input() in a separate thread so we don't block the recv loop
+            threading.Thread(
+                target=self._prompt_pairing_code,
+                args=(msg.nonce,),
+                daemon=True,
+            ).start()
+
+    def _prompt_pairing_code(self, nonce: bytes) -> None:
+        """Prompt for pairing code on a separate thread."""
+        try:
             code = input("Enter the pairing code shown on the other machine: ").strip()
             key, salt = derive_key(code)
             self._auth_key = key
             self._auth_salt = salt
 
-        digest = compute_hmac(key, msg.nonce)
-        self._auth_key = key
-        conn.send(AuthResponseMessage(hmac_digest=digest))
+            conn = self.peer_connection
+            if not conn:
+                return
+            digest = compute_hmac(key, nonce)
+            conn.send(AuthResponseMessage(hmac_digest=digest))
+            conn.keepalive_paused = False
+        except EOFError:
+            log.warning("Pairing code input cancelled")
 
     def _handle_auth_response(self, msg: AuthResponseMessage) -> None:
         """Verify the peer's HMAC response."""
@@ -339,6 +359,7 @@ class TandemApp:
 
         if verify_hmac(key, nonce, msg.hmac_digest):
             log.info("Authentication successful!")
+            conn.keepalive_paused = False
             conn.send(AuthOkMessage())
 
             # Save pairing if new
@@ -351,6 +372,7 @@ class TandemApp:
             print(f"Connected to {self.peer_hostname}!")
         else:
             log.warning("Authentication failed - bad HMAC")
+            conn.keepalive_paused = False
             conn.send(AuthFailMessage())
             conn.stop()
             self.peer_connection = None
