@@ -2,11 +2,11 @@
 
 import logging
 import time
-from typing import Callable
+from collections.abc import Callable
 
 import Quartz
 
-from tandem.screen import ScreenBounds
+from tandem.screen import DisplayLayout
 
 log = logging.getLogger(__name__)
 
@@ -40,18 +40,30 @@ _GESTURE_EVENT_TYPES = (
     34,  # NSEventTypePressure (force touch)
 )
 
+# Fast membership test for the hot path (every mouse move)
+MOUSE_MOVE_TYPES = frozenset(
+    (
+        Quartz.kCGEventMouseMoved,
+        Quartz.kCGEventLeftMouseDragged,
+        Quartz.kCGEventRightMouseDragged,
+        Quartz.kCGEventOtherMouseDragged,
+    )
+)
+
 
 class EdgeDetector:
-    """Detects when the cursor dwells at a screen edge.
+    """Detects when the cursor dwells at an outer edge of the desktop.
 
-    Triggers a callback after the cursor stays at the edge for `dwell_ms`
-    milliseconds. Has a cooldown to prevent rapid toggling.
+    Multi-monitor aware: the edge only triggers at the outer boundary of the
+    whole display arrangement, never at a seam between two monitors. Triggers
+    a callback after the cursor stays at the edge for `dwell_ms` milliseconds,
+    with a cooldown to prevent rapid toggling.
     """
 
     def __init__(
         self,
         edge: str,
-        screen_bounds: ScreenBounds,
+        layout: DisplayLayout,
         dwell_ms: int = 50,
         cooldown_ms: int = 500,
         on_edge_trigger: Callable[[float], None] | None = None,
@@ -59,13 +71,14 @@ class EdgeDetector:
         """
         Args:
             edge: "left" or "right" - which edge triggers the switch.
-            screen_bounds: The screen rectangle to detect edges on.
+            layout: The live display layout.
             dwell_ms: How long cursor must stay at edge before triggering.
             cooldown_ms: Minimum time between triggers.
             on_edge_trigger: Callback(cursor_y_pct) when edge is triggered.
+                cursor_y_pct is relative to the union of all displays.
         """
         self.edge = edge
-        self.screen_bounds = screen_bounds
+        self.layout = layout
         self.dwell_ms = dwell_ms
         self.cooldown_ms = cooldown_ms
         self.on_edge_trigger = on_edge_trigger
@@ -80,33 +93,25 @@ class EdgeDetector:
             self._at_edge_since = None
             return
 
-        at_edge = self._is_at_edge(x)
+        at_edge = self.layout.at_outer_edge(x, y, self.edge)
         now = time.monotonic()
 
         if at_edge:
             if self._at_edge_since is None:
                 self._at_edge_since = now
-            elif (now - self._at_edge_since) * 1000 >= self.dwell_ms:
-                # Check cooldown
-                if (now - self._last_trigger_time) * 1000 >= self.cooldown_ms:
-                    self._last_trigger_time = now
-                    self._at_edge_since = None
-                    # Compute cursor Y as percentage of screen height
-                    y_pct = (y - self.screen_bounds.top) / self.screen_bounds.height
-                    y_pct = max(0.0, min(1.0, y_pct))
-                    log.info("Edge triggered at y_pct=%.2f", y_pct)
-                    if self.on_edge_trigger:
-                        self.on_edge_trigger(y_pct)
+            elif (now - self._at_edge_since) * 1000 >= self.dwell_ms and (
+                now - self._last_trigger_time
+            ) * 1000 >= self.cooldown_ms:
+                self._last_trigger_time = now
+                self._at_edge_since = None
+                union = self.layout.union
+                y_pct = (y - union.top) / union.height if union.height else 0.5
+                y_pct = max(0.0, min(1.0, y_pct))
+                log.info("Edge triggered at y_pct=%.2f", y_pct)
+                if self.on_edge_trigger:
+                    self.on_edge_trigger(y_pct)
         else:
             self._at_edge_since = None
-
-    def _is_at_edge(self, x: float) -> bool:
-        """Check if x coordinate is at the configured edge."""
-        margin = 1.0  # pixels
-        if self.edge == "right":
-            return x >= self.screen_bounds.right - margin
-        else:  # left
-            return x <= self.screen_bounds.left + margin
 
 
 class InputCapture:
@@ -128,23 +133,13 @@ class InputCapture:
         self._on_event = on_event
         self._tap = None
         self._run_loop_source = None
-        self._suppressing = False
-
-    @property
-    def suppressing(self) -> bool:
-        """Whether events are currently being suppressed (forwarded to peer)."""
-        return self._suppressing
-
-    @suppressing.setter
-    def suppressing(self, value: bool) -> None:
-        self._suppressing = value
+        self.suppressing = False
 
     def create_tap(self) -> bool:
         """Create the CGEventTap. Must be called from the main thread.
 
         Returns True if successful.
         """
-        # Build event mask from all event types we care about
         mask = 0
         for etype in _TAP_EVENTS:
             mask |= 1 << etype
@@ -195,23 +190,19 @@ class InputCapture:
 
     def _tap_callback(self, proxy, event_type, event, refcon):
         """CGEventTap callback. Called for every captured event."""
-        # Re-enable tap if it was disabled by the system (happens under high load)
-        if event_type == Quartz.kCGEventTapDisabledByTimeout:
-            log.warning("Event tap disabled by timeout, re-enabling")
-            if self._tap:
-                Quartz.CGEventTapEnable(self._tap, True)
-            return event
-
-        if event_type == Quartz.kCGEventTapDisabledByUserInput:
-            log.warning("Event tap disabled by user input, re-enabling")
+        # Re-enable tap if the system disabled it (happens under high load)
+        if event_type in (
+            Quartz.kCGEventTapDisabledByTimeout,
+            Quartz.kCGEventTapDisabledByUserInput,
+        ):
+            log.warning("Event tap disabled by system, re-enabling")
             if self._tap:
                 Quartz.CGEventTapEnable(self._tap, True)
             return event
 
         if self._on_event:
             try:
-                should_suppress = self._on_event(event_type, event)
-                if should_suppress:
+                if self._on_event(event_type, event):
                     return None  # Suppress the event
             except Exception:
                 log.exception("Error in event callback")

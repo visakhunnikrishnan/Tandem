@@ -74,8 +74,29 @@ def load_pairing(peer_hostname: str) -> tuple[bytes, bytes] | None:
     pairings = _load_pairings()
     if peer_hostname in pairings:
         entry = pairings[peer_hostname]
-        return bytes.fromhex(entry["key"]), bytes.fromhex(entry["salt"])
+        try:
+            return bytes.fromhex(entry["key"]), bytes.fromhex(entry["salt"])
+        except (KeyError, TypeError, ValueError):
+            log.warning("Corrupted pairing entry for %s, ignoring", peer_hostname)
     return None
+
+
+def delete_pairing(peer_hostname: str) -> bool:
+    """Remove a saved pairing. Returns True if one existed."""
+    pairings = _load_pairings()
+    if peer_hostname not in pairings:
+        return False
+    del pairings[peer_hostname]
+    CONFIG_DIR.mkdir(parents=True, exist_ok=True)
+    PAIRING_FILE.write_text(json.dumps(pairings, indent=2))
+    PAIRING_FILE.chmod(0o600)
+    log.info("Deleted pairing for %s", peer_hostname)
+    return True
+
+
+def list_pairings() -> list[str]:
+    """Return the hostnames of all saved pairings."""
+    return sorted(_load_pairings().keys())
 
 
 def _load_pairings() -> dict:

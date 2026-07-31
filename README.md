@@ -1,2 +1,74 @@
 # Tandem
-Control multiple Macs with one keyboard and trackpad, seamlessly over your local network.
+
+Control multiple Macs with one keyboard and trackpad, seamlessly over your
+local network.
+
+Run `tandem` on two Macs sitting side by side, pair them once with a 6-digit
+code, then just push your cursor off the edge of one screen to control the
+other machine — clipboard included.
+
+- **Zero configuration** — machines find each other via Bonjour; no IPs, no
+  server (and `--connect host` for networks that block mDNS).
+- **Multi-monitor aware** — switching only happens at the outer edge of your
+  whole display arrangement, never between your own monitors.
+- **Live clipboard sync** — copy on one Mac, paste on the other; text and
+  images, deduplicated so nothing is transferred twice.
+- **Encrypted** — a one-time pairing code, per-connection challenge–response,
+  and ChaCha20-Poly1305 session encryption on everything that follows.
+- **Resilient** — automatic reconnection after sleep or network blips, and no
+  stuck keys or hidden cursors if a connection drops mid-action.
+
+## Quick start
+
+On both Macs:
+
+```sh
+pipx install tandem-kvm   # or: pip install tandem-kvm
+tandem doctor             # verify permissions & environment
+```
+
+(The package is named `tandem-kvm` on PyPI; the command it installs is just
+`tandem`.)
+
+Then, with the second Mac to the right of the first:
+
+```sh
+# Mac on the left:
+tandem --direction right
+
+# Mac on the right:
+tandem --direction left
+```
+
+Type the pairing code when prompted, and slide your cursor across.
+
+macOS will require the **Accessibility** permission for your terminal app
+(System Settings → Privacy & Security → Accessibility). `tandem doctor` tells
+you if anything is missing.
+
+## Documentation
+
+- [Usage guide](docs/usage.md) — installation, permissions, CLI reference,
+  multi-monitor behavior, troubleshooting.
+- [Architecture](docs/architecture.md) — components, protocol, security
+  model, and design notes.
+
+## Status & limitations
+
+Tandem is beta software, macOS-only, and pairs exactly two machines. Both
+machines must run the same version. See the
+[security model](docs/architecture.md#security-model) for the honest fine
+print on what the encryption does and doesn't protect against.
+
+## Development
+
+```sh
+git clone <repository-url> && cd tandem
+python3 -m venv .venv
+.venv/bin/pip install -e ".[dev]"
+.venv/bin/python -m unittest discover -s tests   # run the test suite
+.venv/bin/ruff check tandem tests                # lint
+```
+
+CI runs lint, the full test suite, and a coverage gate on every push and pull
+request (macOS runners, Python 3.11–3.13).

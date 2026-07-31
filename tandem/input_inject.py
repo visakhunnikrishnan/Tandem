@@ -4,7 +4,7 @@ import logging
 
 import Quartz
 
-from tandem.screen import ScreenBounds
+from tandem.screen import DisplayLayout
 
 log = logging.getLogger(__name__)
 
@@ -13,14 +13,23 @@ class InputInjector:
     """Injects mouse and keyboard events by creating and posting CGEvents.
 
     Maintains a virtual cursor position since we receive relative deltas.
+    The virtual cursor is clamped onto real displays (never a dead zone of an
+    L-shaped arrangement). Held buttons and keys are tracked so they can be
+    force-released if the controller disconnects mid-drag or mid-keypress.
     """
 
-    def __init__(self, screen_bounds: ScreenBounds) -> None:
-        self._bounds = screen_bounds
-        # Start cursor at screen center
-        self._cursor_x = screen_bounds.center_x
-        self._cursor_y = screen_bounds.center_y
+    def __init__(self, layout: DisplayLayout) -> None:
+        self._layout = layout
+        union = layout.union
+        self._cursor_x = union.center_x
+        self._cursor_y = union.center_y
         self._buttons_down: set[int] = set()
+        self._keys_down: set[int] = set()
+        self._flags: int = 0
+        # Fractional scroll remainders (trackpads send sub-pixel deltas;
+        # truncating them made slow scrolling feel dead)
+        self._scroll_rx = 0.0
+        self._scroll_ry = 0.0
 
     @property
     def cursor_x(self) -> float:
@@ -30,24 +39,17 @@ class InputInjector:
     def cursor_y(self) -> float:
         return self._cursor_y
 
-    def set_cursor_position(self, x: float, y: float) -> None:
-        """Set the virtual cursor to an absolute position."""
-        self._cursor_x = self._clamp_x(x)
-        self._cursor_y = self._clamp_y(y)
-
     def set_cursor_from_entry(self, edge: str, y_pct: float) -> None:
-        """Position cursor at the entry edge at the given Y percentage."""
-        margin = 5.0
-        if edge == "left":
-            self._cursor_x = self._bounds.left + margin
-        else:
-            self._cursor_x = self._bounds.right - margin
-        self._cursor_y = self._bounds.top + y_pct * self._bounds.height
-        self._cursor_y = self._clamp_y(self._cursor_y)
+        """Position cursor at the entry edge at the given Y fraction.
 
-        # Warp the actual cursor to this position
-        point = Quartz.CGPointMake(self._cursor_x, self._cursor_y)
-        Quartz.CGWarpMouseCursorPosition(point)
+        y_pct is relative to the peer's desktop union; mapped onto ours by
+        DisplayLayout.edge_entry_point, which also snaps onto the display
+        actually present at that edge.
+        """
+        self._cursor_x, self._cursor_y = self._layout.edge_entry_point(edge, y_pct)
+        Quartz.CGWarpMouseCursorPosition(
+            Quartz.CGPointMake(self._cursor_x, self._cursor_y)
+        )
         log.debug(
             "Cursor positioned at entry: edge=%s y_pct=%.2f -> (%.0f, %.0f)",
             edge,
@@ -56,10 +58,14 @@ class InputInjector:
             self._cursor_y,
         )
 
+    def _apply_delta(self, dx: float, dy: float) -> None:
+        self._cursor_x, self._cursor_y = self._layout.clamp(
+            self._cursor_x + dx, self._cursor_y + dy
+        )
+
     def move_mouse(self, dx: float, dy: float) -> None:
         """Apply a relative mouse movement delta."""
-        self._cursor_x = self._clamp_x(self._cursor_x + dx)
-        self._cursor_y = self._clamp_y(self._cursor_y + dy)
+        self._apply_delta(dx, dy)
         point = Quartz.CGPointMake(self._cursor_x, self._cursor_y)
 
         if self._buttons_down:
@@ -78,8 +84,9 @@ class InputInjector:
         """Inject a mouse button press."""
         self._buttons_down.add(button)
         point = Quartz.CGPointMake(self._cursor_x, self._cursor_y)
-        event_type = _down_type_for_button(button)
-        event = Quartz.CGEventCreateMouseEvent(None, event_type, point, button)
+        event = Quartz.CGEventCreateMouseEvent(
+            None, _down_type_for_button(button), point, button
+        )
         Quartz.CGEventSetIntegerValueField(
             event, Quartz.kCGMouseEventClickState, click_count
         )
@@ -89,59 +96,95 @@ class InputInjector:
         """Inject a mouse button release."""
         self._buttons_down.discard(button)
         point = Quartz.CGPointMake(self._cursor_x, self._cursor_y)
-        event_type = _up_type_for_button(button)
-        event = Quartz.CGEventCreateMouseEvent(None, event_type, point, button)
+        event = Quartz.CGEventCreateMouseEvent(
+            None, _up_type_for_button(button), point, button
+        )
         Quartz.CGEventSetIntegerValueField(
             event, Quartz.kCGMouseEventClickState, click_count
         )
         Quartz.CGEventPost(Quartz.kCGHIDEventTap, event)
 
     def mouse_scroll(self, dx: float, dy: float) -> None:
-        """Inject a scroll wheel event."""
-        # CGEventCreateScrollWheelEvent takes integer units
+        """Inject a scroll wheel event, carrying fractional remainders."""
+        self._scroll_rx += dx
+        self._scroll_ry += dy
+        ix, iy = int(self._scroll_rx), int(self._scroll_ry)
+        if ix == 0 and iy == 0:
+            return
+        self._scroll_rx -= ix
+        self._scroll_ry -= iy
         event = Quartz.CGEventCreateScrollWheelEvent(
             None,
             Quartz.kCGScrollEventUnitPixel,
-            2,  # wheel count
-            int(dy),
-            int(dx),
+            2,  # wheel count (vertical + horizontal)
+            iy,
+            ix,
         )
         Quartz.CGEventPost(Quartz.kCGHIDEventTap, event)
 
     def mouse_drag(self, dx: float, dy: float, button: int) -> None:
         """Inject a mouse drag movement."""
         self._buttons_down.add(button)
-        self._cursor_x = self._clamp_x(self._cursor_x + dx)
-        self._cursor_y = self._clamp_y(self._cursor_y + dy)
+        self._apply_delta(dx, dy)
         point = Quartz.CGPointMake(self._cursor_x, self._cursor_y)
-        event_type = _drag_type_for_button(button)
-        event = Quartz.CGEventCreateMouseEvent(None, event_type, point, button)
+        event = Quartz.CGEventCreateMouseEvent(
+            None, _drag_type_for_button(button), point, button
+        )
         Quartz.CGEventPost(Quartz.kCGHIDEventTap, event)
 
     def key_down(self, keycode: int, flags: int) -> None:
         """Inject a key press event."""
+        self._keys_down.add(keycode)
+        self._flags = flags
         event = Quartz.CGEventCreateKeyboardEvent(None, keycode, True)
         Quartz.CGEventSetFlags(event, flags)
         Quartz.CGEventPost(Quartz.kCGHIDEventTap, event)
 
     def key_up(self, keycode: int, flags: int) -> None:
         """Inject a key release event."""
+        self._keys_down.discard(keycode)
+        self._flags = flags
         event = Quartz.CGEventCreateKeyboardEvent(None, keycode, False)
         Quartz.CGEventSetFlags(event, flags)
         Quartz.CGEventPost(Quartz.kCGHIDEventTap, event)
 
     def flags_changed(self, keycode: int, flags: int) -> None:
         """Inject a modifier flags changed event."""
+        self._flags = flags
         event = Quartz.CGEventCreateKeyboardEvent(None, keycode, True)
-        event.setType_(Quartz.kCGEventFlagsChanged)
+        Quartz.CGEventSetType(event, Quartz.kCGEventFlagsChanged)
         Quartz.CGEventSetFlags(event, flags)
         Quartz.CGEventPost(Quartz.kCGHIDEventTap, event)
 
-    def _clamp_x(self, x: float) -> float:
-        return max(self._bounds.left, min(self._bounds.right - 1, x))
+    def release_all(self) -> None:
+        """Force-release any held buttons, keys, and modifiers.
 
-    def _clamp_y(self, y: float) -> float:
-        return max(self._bounds.top, min(self._bounds.bottom - 1, y))
+        Called on disconnect/control-release so the controlled machine is
+        never left with a stuck drag, a repeating key, or a phantom modifier.
+        """
+        for button in list(self._buttons_down):
+            try:
+                self.mouse_up(button)
+            except Exception:
+                log.exception("Failed to release button %d", button)
+        for keycode in list(self._keys_down):
+            try:
+                event = Quartz.CGEventCreateKeyboardEvent(None, keycode, False)
+                Quartz.CGEventPost(Quartz.kCGHIDEventTap, event)
+            except Exception:
+                log.exception("Failed to release key %d", keycode)
+        self._keys_down.clear()
+        if self._flags:
+            try:
+                # Clear modifiers with a synthetic flags-changed event
+                event = Quartz.CGEventCreateKeyboardEvent(None, 0, True)
+                Quartz.CGEventSetType(event, Quartz.kCGEventFlagsChanged)
+                Quartz.CGEventSetFlags(event, 0)
+                Quartz.CGEventPost(Quartz.kCGHIDEventTap, event)
+            except Exception:
+                log.exception("Failed to clear modifier flags")
+            self._flags = 0
+        self._scroll_rx = self._scroll_ry = 0.0
 
 
 def hide_cursor() -> None:
@@ -156,8 +199,7 @@ def show_cursor() -> None:
 
 def warp_cursor(x: float, y: float) -> None:
     """Move the cursor to an absolute position."""
-    point = Quartz.CGPointMake(x, y)
-    Quartz.CGWarpMouseCursorPosition(point)
+    Quartz.CGWarpMouseCursorPosition(Quartz.CGPointMake(x, y))
 
 
 # --- Helpers ---
