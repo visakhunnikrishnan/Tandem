@@ -8,6 +8,28 @@ from tandem.screen import DisplayLayout
 
 log = logging.getLogger(__name__)
 
+# Stamped into kCGEventSourceUserData on every event Tandem posts. Injected
+# events echo back through our own CGEventTap; without the tag they are
+# indistinguishable from the user's input, and a move injected at the switch
+# edge would arm edge detection and trigger a phantom switch-back.
+INJECTED_EVENT_TAG = 0x54444D  # "TDM"
+
+
+def is_injected(event) -> bool:
+    """True if this CGEvent was posted by Tandem itself."""
+    return (
+        Quartz.CGEventGetIntegerValueField(event, Quartz.kCGEventSourceUserData)
+        == INJECTED_EVENT_TAG
+    )
+
+
+def post_injected(event) -> None:
+    """Tag a CGEvent as Tandem's own and post it to the HID event tap."""
+    Quartz.CGEventSetIntegerValueField(
+        event, Quartz.kCGEventSourceUserData, INJECTED_EVENT_TAG
+    )
+    Quartz.CGEventPost(Quartz.kCGHIDEventTap, event)
+
 
 class InputInjector:
     """Injects mouse and keyboard events by creating and posting CGEvents.
@@ -78,7 +100,7 @@ class InputInjector:
                 None, Quartz.kCGEventMouseMoved, point, 0
             )
 
-        Quartz.CGEventPost(Quartz.kCGHIDEventTap, event)
+        post_injected(event)
 
     def mouse_down(self, button: int, click_count: int = 1) -> None:
         """Inject a mouse button press."""
@@ -90,7 +112,7 @@ class InputInjector:
         Quartz.CGEventSetIntegerValueField(
             event, Quartz.kCGMouseEventClickState, click_count
         )
-        Quartz.CGEventPost(Quartz.kCGHIDEventTap, event)
+        post_injected(event)
 
     def mouse_up(self, button: int, click_count: int = 1) -> None:
         """Inject a mouse button release."""
@@ -102,7 +124,7 @@ class InputInjector:
         Quartz.CGEventSetIntegerValueField(
             event, Quartz.kCGMouseEventClickState, click_count
         )
-        Quartz.CGEventPost(Quartz.kCGHIDEventTap, event)
+        post_injected(event)
 
     def mouse_scroll(self, dx: float, dy: float) -> None:
         """Inject a scroll wheel event, carrying fractional remainders."""
@@ -120,7 +142,7 @@ class InputInjector:
             iy,
             ix,
         )
-        Quartz.CGEventPost(Quartz.kCGHIDEventTap, event)
+        post_injected(event)
 
     def mouse_drag(self, dx: float, dy: float, button: int) -> None:
         """Inject a mouse drag movement."""
@@ -130,7 +152,7 @@ class InputInjector:
         event = Quartz.CGEventCreateMouseEvent(
             None, _drag_type_for_button(button), point, button
         )
-        Quartz.CGEventPost(Quartz.kCGHIDEventTap, event)
+        post_injected(event)
 
     def key_down(self, keycode: int, flags: int) -> None:
         """Inject a key press event."""
@@ -138,7 +160,7 @@ class InputInjector:
         self._flags = flags
         event = Quartz.CGEventCreateKeyboardEvent(None, keycode, True)
         Quartz.CGEventSetFlags(event, flags)
-        Quartz.CGEventPost(Quartz.kCGHIDEventTap, event)
+        post_injected(event)
 
     def key_up(self, keycode: int, flags: int) -> None:
         """Inject a key release event."""
@@ -146,7 +168,7 @@ class InputInjector:
         self._flags = flags
         event = Quartz.CGEventCreateKeyboardEvent(None, keycode, False)
         Quartz.CGEventSetFlags(event, flags)
-        Quartz.CGEventPost(Quartz.kCGHIDEventTap, event)
+        post_injected(event)
 
     def flags_changed(self, keycode: int, flags: int) -> None:
         """Inject a modifier flags changed event."""
@@ -154,7 +176,7 @@ class InputInjector:
         event = Quartz.CGEventCreateKeyboardEvent(None, keycode, True)
         Quartz.CGEventSetType(event, Quartz.kCGEventFlagsChanged)
         Quartz.CGEventSetFlags(event, flags)
-        Quartz.CGEventPost(Quartz.kCGHIDEventTap, event)
+        post_injected(event)
 
     def release_all(self) -> None:
         """Force-release any held buttons, keys, and modifiers.
@@ -170,7 +192,7 @@ class InputInjector:
         for keycode in list(self._keys_down):
             try:
                 event = Quartz.CGEventCreateKeyboardEvent(None, keycode, False)
-                Quartz.CGEventPost(Quartz.kCGHIDEventTap, event)
+                post_injected(event)
             except Exception:
                 log.exception("Failed to release key %d", keycode)
         self._keys_down.clear()
@@ -180,7 +202,7 @@ class InputInjector:
                 event = Quartz.CGEventCreateKeyboardEvent(None, 0, True)
                 Quartz.CGEventSetType(event, Quartz.kCGEventFlagsChanged)
                 Quartz.CGEventSetFlags(event, 0)
-                Quartz.CGEventPost(Quartz.kCGHIDEventTap, event)
+                post_injected(event)
             except Exception:
                 log.exception("Failed to clear modifier flags")
             self._flags = 0
