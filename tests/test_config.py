@@ -23,6 +23,20 @@ class TestPrecedence(unittest.TestCase):
         self.assertEqual(cfg.port, DEFAULT_PORT)
         self.assertTrue(cfg.clipboard_sync)
         self.assertIsNone(cfg.connect_host)
+        self.assertEqual(cfg.log_level, "WARNING")
+
+    def test_debug_flag(self):
+        cfg = config_from_args(parse(["--debug"]), file_cfg={})
+        self.assertEqual(cfg.log_level, "DEBUG")
+
+    def test_debug_flag_overrides_log_level(self):
+        cfg = config_from_args(
+            parse(["--debug", "--log-level", "ERROR"]), file_cfg={}
+        )
+        self.assertEqual(cfg.log_level, "DEBUG")
+
+    def test_log_level_still_configurable(self):
+        cfg = config_from_args(parse(["--log-level", "INFO"]), file_cfg={})
         self.assertEqual(cfg.log_level, "INFO")
 
     def test_file_overrides_defaults(self):

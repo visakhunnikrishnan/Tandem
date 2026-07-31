@@ -44,7 +44,7 @@ class TandemConfig:
     pairing_timeout_s: float = 120.0
     clipboard_max_bytes: int = 10 * 1024 * 1024  # 10 MB
     clipboard_sync: bool = True
-    log_level: str = "INFO"
+    log_level: str = "WARNING"
 
     @property
     def switch_edge(self) -> str:
@@ -159,10 +159,17 @@ def _add_start_args(parser: argparse.ArgumentParser) -> None:
         help="Disable clipboard sync between machines",
     )
     parser.add_argument(
+        "--debug",
+        action="store_true",
+        help="Verbose logging of every connection and control event "
+        "(shorthand for --log-level DEBUG)",
+    )
+    parser.add_argument(
         "--log-level",
         choices=["DEBUG", "INFO", "WARNING", "ERROR"],
         default=None,
-        help="Logging level (default: INFO)",
+        help="Logging level (default: WARNING — important events are always "
+        "printed regardless)",
     )
 
 
@@ -207,7 +214,10 @@ def config_from_args(
     if dwell_ms < 0 or cooldown_ms < 0:
         raise SystemExit("error: dwell_ms and cooldown_ms must be >= 0")
 
-    log_level = pick(args.log_level, "log_level", "INFO").upper()
+    if args.debug:
+        log_level = "DEBUG"
+    else:
+        log_level = pick(args.log_level, "log_level", "WARNING").upper()
     if log_level not in ("DEBUG", "INFO", "WARNING", "ERROR"):
         raise SystemExit(f"error: invalid log_level {log_level!r}")
 

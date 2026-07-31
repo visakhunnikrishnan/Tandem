@@ -143,7 +143,7 @@ port = 59483
 clipboard = true
 dwell_ms = 50
 cooldown_ms = 500
-log_level = "INFO"
+# log_level = "INFO"   # default WARNING; or run with --debug
 # hostname = "custom-name"
 ```
 
@@ -173,7 +173,8 @@ Options for `start`:
 | `--dwell-ms MS` | `50` | How long the cursor must rest at the edge |
 | `--cooldown-ms MS` | `500` | Minimum time between switches |
 | `--no-clipboard` | off | Disable clipboard sync |
-| `--log-level LEVEL` | `INFO` | `DEBUG`, `INFO`, `WARNING`, or `ERROR` |
+| `--debug` | off | Verbose logging of every connection/control event |
+| `--log-level LEVEL` | `WARNING` | `DEBUG`, `INFO`, `WARNING`, or `ERROR` |
 
 ## Troubleshooting
 
@@ -195,7 +196,7 @@ not required — each side advertises its own port).
 
 **Switching triggers when I move between my own monitors**
 This should not happen — edges between your own displays are ignored. If it
-does, run with `--log-level DEBUG` and file an issue including your display
+does, run with `--debug` and file an issue including your display
 arrangement (`tandem doctor` prints it).
 
 **A pairing prompt appears out of nowhere**
@@ -209,7 +210,7 @@ and secure prompts by design. Type those directly on the target machine.
 
 **Latency feels high**
 Tandem is limited by your network. Wi‑Fi with heavy interference adds jitter;
-Ethernet between the machines gives the best experience. `--log-level DEBUG`
+Ethernet between the machines gives the best experience. `--debug`
 logs round-trip latency measurements.
 
 ## Known limitations

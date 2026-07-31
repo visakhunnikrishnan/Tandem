@@ -5,7 +5,12 @@ import io
 import unittest
 
 from tandem.clipboard import write_clipboard
-from tandem.discovery import SERVICE_TYPE, TandemDiscovery, _sanitize
+from tandem.discovery import (
+    SERVICE_TYPE,
+    TandemDiscovery,
+    _sanitize,
+    order_candidate_hosts,
+)
 from tandem.doctor import run_doctor
 from tandem.permissions import check_accessibility
 
@@ -73,9 +78,26 @@ class TestDiscoveryHelpers(unittest.TestCase):
         )
         self.assertEqual(lost, [])
 
-    def test_local_ip_shape(self):
-        ip = TandemDiscovery._get_local_ip()
-        self.assertEqual(len(ip.split(".")), 4)
+    def test_local_ips_shape(self):
+        ips = TandemDiscovery._get_local_ips()
+        self.assertGreater(len(ips), 0)
+        for ip in ips:
+            self.assertEqual(len(ip.split(".")), 4)
+        self.assertNotIn("127.0.0.1", ips[1:])  # loopback only as last resort
+
+    def test_candidate_ordering_lan_before_cgnat(self):
+        # Regression: a Tailscale 100.64/10 address advertised first must not
+        # be dialed before the real LAN address.
+        ordered = order_candidate_hosts(["100.64.0.1", "192.168.29.137"])
+        self.assertEqual(ordered, ["192.168.29.137", "100.64.0.1"])
+
+    def test_candidate_ordering_full_spread(self):
+        ordered = order_candidate_hosts(
+            ["100.99.1.1", "8.8.8.8", "10.0.0.5", "mac.local", "172.16.1.2"]
+        )
+        self.assertEqual(ordered[:2], ["10.0.0.5", "172.16.1.2"])  # private first
+        self.assertEqual(ordered[-1], "100.99.1.1")  # CGNAT last
+        self.assertIn("mac.local", ordered[2:-1])  # hostnames in the middle
 
 
 class TestPermissions(unittest.TestCase):

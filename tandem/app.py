@@ -16,7 +16,7 @@ import Quartz
 from tandem.clipboard import clipboard_change_count, read_clipboard, write_clipboard
 from tandem.config import TandemConfig
 from tandem.crypto import FrameCipher
-from tandem.discovery import TandemDiscovery
+from tandem.discovery import TandemDiscovery, order_candidate_hosts
 from tandem.input_capture import MOUSE_MOVE_TYPES, EdgeDetector, InputCapture
 from tandem.input_inject import InputInjector, hide_cursor, show_cursor, warp_cursor
 from tandem.network import ConnectionListener, PeerConnection, connect_to_peer
@@ -91,6 +91,7 @@ _MOUSE_UP_TYPES = frozenset(
 _RECONNECT_BACKOFF = (2.0, 3.0, 5.0, 8.0, 10.0)
 _NON_INITIATOR_GRACE_S = 12.0  # fallback delay before the non-initiator connects
 _PENDING_REQUEST_TTL_S = 2.0
+_DIAL_TIMEOUT_S = 3.0  # per-address; multiple candidates are tried in turn
 
 
 class _AuthState:
@@ -123,7 +124,8 @@ class TandemApp:
         self.peer_connection: PeerConnection | None = None
         self.peer_hostname: str | None = None
         self.peer_instance: str = ""
-        self._known_peer: tuple[str, str, int] | None = None  # (hostname, host, port)
+        # (hostname, candidate_ips, port)
+        self._known_peer: tuple[str, list[str], int] | None = None
         self._authenticated = False
         self._auth = _AuthState()
 
@@ -199,10 +201,10 @@ class TandemApp:
             # Manual mode: no mDNS at all — connect straight to the target
             # (and keep listening, in case the peer dials us instead).
             host, port = self.config.connect_host, self.config.connect_port
-            self._known_peer = (host, host, port)
+            self._known_peer = (host, [host], port)
             threading.Thread(
                 target=self._connect_to_peer,
-                args=(host, host, port),
+                args=(host, [host], port),
                 daemon=True,
             ).start()
             print(
@@ -263,9 +265,11 @@ class TandemApp:
 
     # --- Discovery callbacks ---
 
-    def _on_peer_found(self, name: str, host: str, port: int, instance: str) -> None:
+    def _on_peer_found(
+        self, name: str, hosts: list[str], port: int, instance: str
+    ) -> None:
         """Called when mDNS discovers (or re-resolves) a Tandem peer."""
-        self._known_peer = (name, host, port)
+        self._known_peer = (name, list(hosts), port)
         self.peer_instance = instance
 
         if self.peer_connection is not None:
@@ -280,26 +284,26 @@ class TandemApp:
             log.info("Peer %s found; waiting for it to connect to us", name)
             threading.Thread(
                 target=self._fallback_connect,
-                args=(name, host, port),
+                args=(name, hosts, port),
                 daemon=True,
             ).start()
             return
 
-        log.info("Attempting to connect to peer %s at %s:%d", name, host, port)
+        log.info("Attempting to connect to peer %s", name)
         threading.Thread(
             target=self._connect_to_peer,
-            args=(name, host, port),
+            args=(name, hosts, port),
             daemon=True,
         ).start()
 
     def _is_initiator_for(self, peer_instance: str) -> bool:
         return self.instance_id < peer_instance
 
-    def _fallback_connect(self, name: str, host: str, port: int) -> None:
+    def _fallback_connect(self, name: str, hosts: list[str], port: int) -> None:
         time.sleep(_NON_INITIATOR_GRACE_S)
         if self.peer_connection is None and not self._shutting_down:
             log.info("Peer never connected to us; trying %s ourselves", name)
-            self._connect_to_peer(name, host, port)
+            self._connect_to_peer(name, hosts, port)
 
     def _on_peer_lost(self, name: str) -> None:
         """Called when a peer's mDNS service disappears."""
@@ -310,12 +314,22 @@ class TandemApp:
 
     # --- Connection setup ---
 
-    def _connect_to_peer(self, name: str, host: str, port: int) -> None:
+    def _dial(self, name: str, hosts: list[str], port: int) -> socket.socket | None:
+        """Try each candidate address (LAN-ranked) until one connects."""
+        for host in order_candidate_hosts(hosts):
+            if self.peer_connection is not None or self._shutting_down:
+                return None
+            try:
+                return connect_to_peer(host, port, timeout=_DIAL_TIMEOUT_S)
+            except OSError as e:
+                log.debug("Address %s unreachable for %s: %s", host, name, e)
+        log.warning("Could not reach %s on any of: %s", name, ", ".join(hosts))
+        return None
+
+    def _connect_to_peer(self, name: str, hosts: list[str], port: int) -> None:
         """Initiate an outgoing connection to a discovered peer."""
-        try:
-            sock = connect_to_peer(host, port)
-        except OSError as e:
-            log.warning("Failed to connect to %s: %s", name, e)
+        sock = self._dial(name, hosts, port)
+        if sock is None:
             self._schedule_reconnect()
             return
 
@@ -1005,16 +1019,15 @@ class TandemApp:
             time.sleep(delay * (0.75 + random.random() * 0.5))
             if self._shutting_down or self.peer_connection is not None:
                 return
-            name, host, port = known
+            name, hosts, port = known
             log.info("Reconnect attempt %d to %s", attempt + 1, name)
-            self._connect_to_peer_quiet(name, host, port)
+            self._connect_to_peer_quiet(name, hosts, port)
             attempt += 1
 
-    def _connect_to_peer_quiet(self, name: str, host: str, port: int) -> None:
+    def _connect_to_peer_quiet(self, name: str, hosts: list[str], port: int) -> None:
         """Like _connect_to_peer but never reschedules (used by the loop)."""
-        try:
-            sock = connect_to_peer(host, port)
-        except OSError:
+        sock = self._dial(name, hosts, port)
+        if sock is None:
             return
         with self._connecting_lock:
             if self.peer_connection is not None:

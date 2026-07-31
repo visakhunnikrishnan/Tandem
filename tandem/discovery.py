@@ -1,11 +1,13 @@
 """mDNS/Bonjour service discovery via zeroconf."""
 
+import ipaddress
 import logging
 import re
 import socket
 import threading
 from collections.abc import Callable
 
+import ifaddr
 from zeroconf import ServiceBrowser, ServiceInfo, ServiceStateChange, Zeroconf
 
 from tandem.protocol import PROTOCOL_VERSION
@@ -14,13 +16,37 @@ log = logging.getLogger(__name__)
 
 SERVICE_TYPE = "_tandem._tcp.local."
 
-# Callback signature: (hostname, host_ip, port, instance_id)
-PeerFoundCallback = Callable[[str, str, int, str], None]
+_CGNAT_NET = ipaddress.ip_network("100.64.0.0/10")  # Tailscale & carrier NAT
+
+# Callback signature: (hostname, candidate_ips, port, instance_id)
+PeerFoundCallback = Callable[[str, list[str], int, str], None]
 
 
 def _sanitize(name: str) -> str:
     """Make a hostname safe for use in an mDNS instance name."""
     return re.sub(r"[^A-Za-z0-9-]", "-", name).strip("-") or "tandem"
+
+
+def order_candidate_hosts(hosts: list[str]) -> list[str]:
+    """Order connection candidates: LAN addresses first, CGNAT last.
+
+    A machine running a VPN like Tailscale advertises a 100.64.0.0/10 address
+    that is often unreachable from the local network; trying it first costs a
+    full connect timeout before the real LAN address gets a chance.
+    """
+
+    def rank(host: str) -> int:
+        try:
+            addr = ipaddress.ip_address(host)
+        except ValueError:
+            return 1  # hostname — no basis to deprioritize
+        if addr in _CGNAT_NET:
+            return 2
+        if addr.is_private:
+            return 0
+        return 1
+
+    return sorted(hosts, key=rank)
 
 
 class TandemDiscovery:
@@ -57,7 +83,9 @@ class TandemDiscovery:
         """Start advertising our service and browsing for peers."""
         self._zeroconf = Zeroconf()
 
-        local_ip = self._get_local_ip()
+        # Advertise every usable interface address — a VPN interface (e.g.
+        # Tailscale's 100.64/10) must not mask the real LAN path.
+        local_ips = self._get_local_ips()
         # Suffix with the instance id so two machines with the same hostname
         # still get distinct service names.
         service_name = (
@@ -66,7 +94,7 @@ class TandemDiscovery:
         self._service_info = ServiceInfo(
             SERVICE_TYPE,
             service_name,
-            addresses=[socket.inet_aton(local_ip)],
+            addresses=[socket.inet_aton(ip) for ip in local_ips],
             port=self._port,
             properties={
                 "version": str(PROTOCOL_VERSION),
@@ -76,9 +104,9 @@ class TandemDiscovery:
         )
         self._zeroconf.register_service(self._service_info)
         log.info(
-            "Registered mDNS service: %s at %s:%d",
+            "Registered mDNS service: %s at %s port %d",
             service_name,
-            local_ip,
+            ", ".join(local_ips),
             self._port,
         )
 
@@ -149,23 +177,41 @@ class TandemDiscovery:
             log.warning("No addresses for service: %s", name)
             return
 
-        host = addresses[0]
         port = info.port
         peer_hostname = props.get("hostname") or name.replace(f".{SERVICE_TYPE}", "")
         with self._peers_lock:
             self._peers[name] = peer_hostname
-        log.info("Peer found: %s at %s:%d", peer_hostname, host, port)
-        self._on_peer_found(peer_hostname, host, port, instance)
+        log.info(
+            "Peer found: %s at %s port %d", peer_hostname, ", ".join(addresses), port
+        )
+        self._on_peer_found(peer_hostname, addresses, port, instance)
 
     @staticmethod
-    def _get_local_ip() -> str:
-        """Get the local IP address used for LAN communication."""
+    def _get_local_ips() -> list[str]:
+        """All usable IPv4 addresses, default-route address first."""
+        primary = None
         try:
             s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
             try:
                 s.connect(("10.255.255.255", 1))
-                return s.getsockname()[0]
+                primary = s.getsockname()[0]
             finally:
                 s.close()
         except OSError:
-            return "127.0.0.1"
+            pass
+
+        ips: list[str] = [primary] if primary else []
+        try:
+            for adapter in ifaddr.get_adapters():
+                for ip in adapter.ips:
+                    if not ip.is_IPv4:
+                        continue
+                    addr = ipaddress.ip_address(ip.ip)
+                    if addr.is_loopback or addr.is_link_local:
+                        continue
+                    if ip.ip not in ips:
+                        ips.append(ip.ip)
+        except Exception:
+            log.exception("Interface enumeration failed")
+
+        return ips or ["127.0.0.1"]

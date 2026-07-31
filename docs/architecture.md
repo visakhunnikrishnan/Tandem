@@ -152,7 +152,10 @@ machines pointing the same way) is detected and reported at connect time.
 1. **Discovery** — each instance advertises `_tandem._tcp.local.` with a
    per-run unique instance id in its TXT record (and in the service name, so
    two machines with identical hostnames still get distinct services and never
-   mistake themselves for a peer). With `--connect host[:port]`, discovery is
+   mistake themselves for a peer). Every usable IPv4 interface address is
+   advertised; connectors dial candidates in LAN-first order (RFC 1918 before
+   unknown, CGNAT/Tailscale 100.64/10 last) with a short per-address timeout,
+   so a VPN interface can never mask the real LAN path. With `--connect host[:port]`, discovery is
    skipped entirely and the target is dialed directly (the listener stays up,
    so it also works when only one side knows the other's address); reconnect
    backoff gets random jitter so two manually-configured sides can't collide
