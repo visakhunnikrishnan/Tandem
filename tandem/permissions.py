@@ -7,35 +7,44 @@ import sys
 
 log = logging.getLogger(__name__)
 
-_appserv_path = ctypes.util.find_library("ApplicationServices")
-_appserv = ctypes.cdll.LoadLibrary(_appserv_path)
-_appserv.AXIsProcessTrusted.restype = ctypes.c_bool
+_APPSERV_FALLBACK = (
+    "/System/Library/Frameworks/ApplicationServices.framework/ApplicationServices"
+)
+
+PERMISSION_HELP = """
+Tandem needs Accessibility permission to capture and inject input.
+
+  1. Open System Settings > Privacy & Security > Accessibility
+  2. Add and enable the app you run Tandem from
+     (Terminal, iTerm2, or your Python interpreter)
+  3. You may also need to enable it under Input Monitoring
+  4. Restart Tandem after granting permission
+"""
 
 
-def check_accessibility() -> bool:
+def _load_appserv():
+    path = ctypes.util.find_library("ApplicationServices") or _APPSERV_FALLBACK
+    lib = ctypes.cdll.LoadLibrary(path)
+    lib.AXIsProcessTrusted.restype = ctypes.c_bool
+    return lib
+
+
+def check_accessibility(verbose: bool = True) -> bool:
     """Check if the process has Accessibility (AX) permissions.
 
     Required for CGEventTap to capture and inject input events.
     Returns True if granted, False otherwise.
     """
-    trusted = _appserv.AXIsProcessTrusted()
-    if not trusted:
-        log.warning("Accessibility permission NOT granted.")
-        print(
-            "\n"
-            "╔══════════════════════════════════════════════════════════╗\n"
-            "║  Tandem needs Accessibility permissions to work.       ║\n"
-            "║                                                        ║\n"
-            "║  Go to: System Settings > Privacy & Security >         ║\n"
-            "║         Accessibility                                  ║\n"
-            "║                                                        ║\n"
-            "║  Add and enable your terminal app (Terminal, iTerm2,   ║\n"
-            "║  etc.) in the list.                                    ║\n"
-            "║                                                        ║\n"
-            "║  You may also need to grant Input Monitoring access.   ║\n"
-            "╚══════════════════════════════════════════════════════════╝\n",
-            file=sys.stderr,
-        )
-    else:
+    try:
+        trusted = bool(_load_appserv().AXIsProcessTrusted())
+    except OSError:
+        log.exception("Could not load ApplicationServices framework")
+        return False
+
+    if trusted:
         log.info("Accessibility permission granted.")
+    else:
+        log.warning("Accessibility permission NOT granted.")
+        if verbose:
+            print(PERMISSION_HELP, file=sys.stderr)
     return trusted
