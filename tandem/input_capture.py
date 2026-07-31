@@ -51,13 +51,22 @@ MOUSE_MOVE_TYPES = frozenset(
 )
 
 
+# Maximum silence between two mouse events for them to count toward the same
+# dwell. A cursor left resting at the edge produces no events; without this,
+# the first event after minutes of idleness would satisfy the dwell instantly
+# and fire a phantom switch. Real pushing streams events every 8–16 ms.
+_DWELL_CONTINUITY_GAP_MS = 150
+
+
 class EdgeDetector:
     """Detects when the cursor dwells at an outer edge of the desktop.
 
     Multi-monitor aware: the edge only triggers at the outer boundary of the
     whole display arrangement, never at a seam between two monitors. Triggers
     a callback after the cursor stays at the edge for `dwell_ms` milliseconds,
-    with a cooldown to prevent rapid toggling.
+    with a cooldown to prevent rapid toggling. Dwell time must be observed
+    continuously: a gap in events resets it, so the user expresses intent by
+    actively pushing against the edge, not by having left the cursor there.
     """
 
     def __init__(
@@ -84,8 +93,13 @@ class EdgeDetector:
         self.on_edge_trigger = on_edge_trigger
 
         self._at_edge_since: float | None = None
+        self._last_update: float = 0.0
         self._last_trigger_time: float = 0.0
         self.enabled = True
+
+    def reset(self) -> None:
+        """Forget any partially accumulated dwell."""
+        self._at_edge_since = None
 
     def update(self, x: float, y: float) -> None:
         """Called on every mouse move with the current cursor position."""
@@ -95,9 +109,11 @@ class EdgeDetector:
 
         at_edge = self.layout.at_outer_edge(x, y, self.edge)
         now = time.monotonic()
+        gap_ms = (now - self._last_update) * 1000
+        self._last_update = now
 
         if at_edge:
-            if self._at_edge_since is None:
+            if self._at_edge_since is None or gap_ms > _DWELL_CONTINUITY_GAP_MS:
                 self._at_edge_since = now
             elif (now - self._at_edge_since) * 1000 >= self.dwell_ms and (
                 now - self._last_trigger_time

@@ -18,7 +18,14 @@ from tandem.config import TandemConfig
 from tandem.crypto import FrameCipher
 from tandem.discovery import TandemDiscovery, order_candidate_hosts
 from tandem.input_capture import MOUSE_MOVE_TYPES, EdgeDetector, InputCapture
-from tandem.input_inject import InputInjector, hide_cursor, show_cursor, warp_cursor
+from tandem.input_inject import (
+    InputInjector,
+    hide_cursor,
+    is_injected,
+    post_injected,
+    show_cursor,
+    warp_cursor,
+)
 from tandem.network import ConnectionListener, PeerConnection, connect_to_peer
 from tandem.permissions import check_accessibility
 from tandem.protocol import (
@@ -743,6 +750,13 @@ class TandemApp:
         Returns True to suppress the event (forward to peer),
         False to pass through normally.
         """
+        # Events Tandem itself posted echo back through the tap. Treating
+        # them as user input would arm the edge detector at the entry edge
+        # (trailing injected moves land after we're back in LOCAL) and skew
+        # the local button count — always pass them through untouched.
+        if is_injected(event):
+            return False
+
         mode = self.state.mode
 
         if mode == ControlMode.LOCAL:
@@ -902,7 +916,7 @@ class TandemApp:
                         self.injector.cursor_x, self.injector.cursor_y
                     ),
                 )
-                Quartz.CGEventPost(Quartz.kCGHIDEventTap, event)
+                post_injected(event)
 
     def _handle_clipboard(self, msg: ClipboardDataMessage) -> None:
         """Received clipboard data from peer."""
@@ -963,6 +977,9 @@ class TandemApp:
 
         if new == ControlMode.LOCAL:
             self.capture.suppressing = False
+            # Drop any dwell accumulated before control changed hands, so a
+            # cursor left at the switch edge can't insta-trigger later.
+            self.edge_detector.reset()
             self.edge_detector.enabled = True
             show_cursor()
         elif new in (ControlMode.CONTROLLING, ControlMode.CONTROLLED):

@@ -5,7 +5,7 @@ from unittest import mock
 
 import Quartz
 
-from tandem.input_inject import InputInjector
+from tandem.input_inject import InputInjector, is_injected
 from tandem.screen import DisplayLayout, ScreenBounds
 
 MAIN = ScreenBounds(0, 0, 1920, 1080)
@@ -73,6 +73,23 @@ class TestInputInjector(unittest.TestCase):
     def test_release_all_idempotent_when_nothing_held(self):
         self.injector.release_all()
         self.assertEqual(self.post.call_count, 0)
+
+    def test_all_posted_events_tagged_as_injected(self):
+        # Everything the injector posts must carry the injected tag, or the
+        # local event tap would mistake the echo for real user input
+        # (regression: trailing edge-moves armed a phantom switch-back).
+        self.injector.move_mouse(5, 5)
+        self.injector.mouse_down(0)
+        self.injector.mouse_up(0)
+        self.injector.mouse_drag(1, 1, button=0)
+        self.injector.mouse_scroll(0, 3)
+        self.injector.key_down(0, flags=0)
+        self.injector.key_up(0, flags=0)
+        self.injector.flags_changed(56, flags=0x20000)
+        self.assertGreater(self.post.call_count, 0)
+        for call in self.post.call_args_list:
+            _, event = call.args
+            self.assertTrue(is_injected(event))
 
 
 if __name__ == "__main__":

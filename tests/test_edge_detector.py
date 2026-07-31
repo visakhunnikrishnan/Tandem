@@ -71,6 +71,30 @@ class TestEdgeDetector(unittest.TestCase):
         self.detector.update(1919.5, 540)
         self.assertEqual(len(self.triggers), 2)
 
+    def test_event_gap_resets_dwell(self):
+        # A cursor parked at the edge produces no events; the first event
+        # after a long silence must NOT satisfy the dwell on its own
+        # (regression: phantom switch from a nudge after idle time).
+        self.detector.update(1919.5, 540)
+        self.clock.advance(300.0)  # idle at the edge
+        self.detector.update(1919.5, 540)
+        self.assertEqual(self.triggers, [])
+        # Continuous pushing from here on triggers normally
+        self.clock.advance(0.06)
+        self.detector.update(1919.5, 540)
+        self.assertEqual(len(self.triggers), 1)
+
+    def test_reset_discards_accumulated_dwell(self):
+        # Simulates control changing hands mid-dwell (mode leaves LOCAL)
+        self.detector.update(1919.5, 540)
+        self.clock.advance(0.06)
+        self.detector.reset()
+        self.detector.update(1919.5, 540)
+        self.assertEqual(self.triggers, [])
+        self.clock.advance(0.06)
+        self.detector.update(1919.5, 540)
+        self.assertEqual(len(self.triggers), 1)
+
     def test_disabled_never_triggers(self):
         self.detector.enabled = False
         self.detector.update(1919.5, 540)
