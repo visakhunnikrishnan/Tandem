@@ -20,7 +20,7 @@ other machine — clipboard included.
 
 ## Quick start
 
-On both Macs:
+Requires macOS with Python 3.11+. On both Macs:
 
 ```sh
 pipx install tandem-kvm   # or: pip install tandem-kvm
@@ -63,7 +63,7 @@ print on what the encryption does and doesn't protect against.
 ## Development
 
 ```sh
-git clone <repository-url> && cd tandem
+git clone https://github.com/visakhunnikrishnan/Tandem.git && cd Tandem
 python3 -m venv .venv
 .venv/bin/pip install -e ".[dev]"
 .venv/bin/python -m unittest discover -s tests   # run the test suite
@@ -72,3 +72,7 @@ python3 -m venv .venv
 
 CI runs lint, the full test suite, and a coverage gate on every push and pull
 request (macOS runners, Python 3.11–3.13).
+
+## License
+
+[MIT](LICENSE)

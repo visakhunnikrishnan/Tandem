@@ -32,8 +32,8 @@ unrelated project); either way, the installed command is just `tandem`.
 Or from a source checkout:
 
 ```sh
-git clone <repository-url>
-cd tandem
+git clone https://github.com/visakhunnikrishnan/Tandem.git
+cd Tandem
 python3 -m venv .venv
 .venv/bin/pip install -e .
 ```
@@ -114,6 +114,11 @@ automatically falls back to a fresh pairing code — no manual cleanup needed.
   other, whichever machine you're currently controlling (disable with
   `--no-clipboard`).
 - **Quit**: `Ctrl+C` in the terminal running Tandem.
+
+Tandem runs in the foreground and stops when its terminal window closes, so
+keep a terminal tab open on each Mac while you use it. Running it as a
+background service that starts at login isn't supported yet — launchd
+support is planned.
 
 Disconnections (sleep, network blips, the other machine restarting) are
 handled automatically — Tandem reconnects with backoff as soon as the peer is
@@ -196,8 +201,9 @@ not required — each side advertises its own port).
 
 **Switching triggers when I move between my own monitors**
 This should not happen — edges between your own displays are ignored. If it
-does, run with `--debug` and file an issue including your display
-arrangement (`tandem doctor` prints it).
+does, run with `--debug` and
+[file an issue](https://github.com/visakhunnikrishnan/Tandem/issues)
+including your display arrangement (`tandem doctor` prints it).
 
 **A pairing prompt appears out of nowhere**
 One side lost its saved pairing, or a different machine with the same hostname

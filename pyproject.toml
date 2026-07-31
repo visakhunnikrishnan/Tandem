@@ -1,5 +1,5 @@
 [build-system]
-requires = ["setuptools>=68.0"]
+requires = ["setuptools>=77.0"]
 build-backend = "setuptools.build_meta"
 
 [project]
@@ -9,6 +9,11 @@ name = "tandem-kvm"
 version = "0.3.0"
 description = "Control multiple Macs with one keyboard and trackpad over your local network"
 readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [
+    { name = "Visakh Unni", email = "contact@visakhunni.com" },
+]
 keywords = ["kvm", "keyboard", "mouse", "sharing", "macos", "synergy"]
 classifiers = [
     "Development Status :: 4 - Beta",
@@ -33,6 +38,11 @@ dev = [
     "coverage>=7.0",
     "ruff>=0.4",
 ]
+
+[project.urls]
+Homepage = "https://github.com/visakhunnikrishnan/Tandem"
+Repository = "https://github.com/visakhunnikrishnan/Tandem"
+Issues = "https://github.com/visakhunnikrishnan/Tandem/issues"
 
 [project.scripts]
 tandem = "tandem.__main__:main"
