@@ -27,12 +27,10 @@ def read_clipboard() -> tuple[str, bytes] | None:
     try:
         pb = NSPasteboard.generalPasteboard()
 
-        # Try text first
         text = pb.stringForType_(NSPasteboardTypeString)
         if text:
             return ("text", text.encode("utf-8"))
 
-        # Try image (PNG preferred, fall back to TIFF)
         png_data = pb.dataForType_(NSPasteboardTypePNG)
         if png_data:
             return ("image", bytes(png_data))

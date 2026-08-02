@@ -1,0 +1,49 @@
+name: Bug report
+description: Something behaves incorrectly
+labels: [bug]
+body:
+  - type: input
+    id: version
+    attributes:
+      label: Tandem version
+      placeholder: "0.3.0 (tandem --version) - must be the same on both machines"
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: macOS version and terminal app
+      placeholder: "macOS 15.2 on both, running from iTerm2"
+    validations:
+      required: true
+  - type: textarea
+    id: doctor
+    attributes:
+      label: tandem doctor output
+      description: >
+        Paste the output of `tandem doctor` from the machine where the problem
+        shows (it includes your display arrangement, which most switching bugs
+        depend on).
+      render: text
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: What happened
+      description: >
+        What you did, what happened, and what you expected instead. For
+        switching/connection problems, note where each machine's cursor was
+        and which machine you were using at the time.
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs with --debug
+      description: >
+        If you can reproduce it, run `tandem --debug` on both machines and
+        paste the relevant lines from around the moment it happens.
+      render: text
+    validations:
+      required: false

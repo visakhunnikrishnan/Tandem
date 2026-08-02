@@ -1,21 +1,24 @@
 # Tandem
 
-Control multiple Macs with one keyboard and trackpad, seamlessly over your
-local network.
+**Control multiple Macs with one keyboard and trackpad, seamlessly over your
+local network.**
+
+[![CI](https://github.com/visakhunnikrishnan/Tandem/actions/workflows/ci.yml/badge.svg)](https://github.com/visakhunnikrishnan/Tandem/actions/workflows/ci.yml)
+[![License](https://img.shields.io/github/license/visakhunnikrishnan/Tandem)](https://github.com/visakhunnikrishnan/Tandem/blob/main/LICENSE)
 
 Run `tandem` on two Macs sitting side by side, pair them once with a 6-digit
 code, then just push your cursor off the edge of one screen to control the
-other machine — clipboard included.
+other machine - clipboard included.
 
-- **Zero configuration** — machines find each other via Bonjour; no IPs, no
+- **Zero configuration** - machines find each other via Bonjour; no IPs, no
   server (and `--connect host` for networks that block mDNS).
-- **Multi-monitor aware** — switching only happens at the outer edge of your
+- **Multi-monitor aware** - switching only happens at the outer edge of your
   whole display arrangement, never between your own monitors.
-- **Live clipboard sync** — copy on one Mac, paste on the other; text and
+- **Live clipboard sync** - copy on one Mac, paste on the other; text and
   images, deduplicated so nothing is transferred twice.
-- **Encrypted** — a one-time pairing code, per-connection challenge–response,
+- **Encrypted** - a one-time pairing code, per-connection challenge–response,
   and ChaCha20-Poly1305 session encryption on everything that follows.
-- **Resilient** — automatic reconnection after sleep or network blips, and no
+- **Resilient** - automatic reconnection after sleep or network blips, and no
   stuck keys or hidden cursors if a connection drops mid-action.
 
 ## Quick start
@@ -27,8 +30,8 @@ pipx install tandem-kvm   # or: pip install tandem-kvm
 tandem doctor             # verify permissions & environment
 ```
 
-(The package is named `tandem-kvm` on PyPI; the command it installs is just
-`tandem`.)
+(The package is named `tandem-kvm` on PyPI - KVM (keyboard, video, mouse);
+the command it installs is just `tandem`.)
 
 Then, with the second Mac to the right of the first:
 
@@ -46,12 +49,24 @@ macOS will require the **Accessibility** permission for your terminal app
 (System Settings → Privacy & Security → Accessibility). `tandem doctor` tells
 you if anything is missing.
 
+## How it works
+
+<img src="https://raw.githubusercontent.com/visakhunnikrishnan/Tandem/main/docs/images/edges.png" alt="switching happens at the outer edge of the whole arrangement, never between your own monitors" width="820">
+
+Both machines run the identical program - no server, no client. They find
+each other over Bonjour, prove themselves with a one-time pairing code, and
+stream input over an encrypted connection. Switching triggers only at the
+outer edge of your whole display arrangement, so moving between your own
+monitors never switches machines. The mechanisms - control modes, edge
+geometry, pairing and encryption, the wire protocol - are explained in
+[docs/architecture.md](docs/architecture.md).
+
 ## Documentation
 
-- [Usage guide](docs/usage.md) — installation, permissions, CLI reference,
+- [Usage guide](docs/usage.md) - installation, permissions, CLI reference,
   multi-monitor behavior, troubleshooting.
-- [Architecture](docs/architecture.md) — components, protocol, security
-  model, and design notes.
+- [How Tandem works](docs/architecture.md) - mechanisms, protocol, and the
+  security model.
 
 ## Status & limitations
 

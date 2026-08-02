@@ -228,7 +228,6 @@ class PeerConnection:
                 log.warning("Unknown message type: 0x%02x, skipping", msg_type_byte)
                 continue
 
-            # Handle ping internally
             if msg_type == MessageType.PING:
                 try:
                     msg = deserialize(msg_type, seq, payload)
