@@ -1,7 +1,4 @@
-# Tandem
-
-**Control multiple Macs with one keyboard and trackpad, seamlessly over your
-local network.**
+<img src="https://raw.githubusercontent.com/visakhunnikrishnan/Tandem/main/docs/images/banner.jpg" alt="Tandem - one keyboard and trackpad, all your Macs" width="100%">
 
 [![CI](https://github.com/visakhunnikrishnan/Tandem/actions/workflows/ci.yml/badge.svg)](https://github.com/visakhunnikrishnan/Tandem/actions/workflows/ci.yml)
 [![License](https://img.shields.io/github/license/visakhunnikrishnan/Tandem)](https://github.com/visakhunnikrishnan/Tandem/blob/main/LICENSE)
