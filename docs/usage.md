@@ -1,13 +1,14 @@
 # Using Tandem
 
-Tandem lets you control two Macs with one keyboard and trackpad. Run it on
-both machines, pair them once with a 6-digit code, and slide your cursor off
-the edge of one screen to control the other - with your clipboard following
-you across.
+Tandem lets you control your Macs with one keyboard and trackpad. Run it on
+every machine, pair them once with a 6-digit code, and slide your cursor off
+the edge of one screen to control the next - with your clipboard following
+you across. Two Macs need zero configuration; three or more form a
+left-to-right chain.
 
 ## Requirements
 
-- Two Macs on the same local network (Wi‑Fi or Ethernet)
+- Two or more Macs on the same local network (Wi‑Fi or Ethernet)
 - macOS with Python 3.11+
 - Accessibility permission for the app you run Tandem from (see below)
 
@@ -38,7 +39,7 @@ python3 -m venv .venv
 .venv/bin/pip install -e .
 ```
 
-Install it on **both** Macs.
+Install it on **every** Mac.
 
 ## Granting permissions
 
@@ -93,6 +94,39 @@ tandem --direction right --connect mac-studio.local:59483
 
 Only one side needs `--connect`; pairing and everything else works the same.
 
+### Three or more Macs (chains)
+
+Arrange any number of Macs in a row by naming each machine's neighbors with
+`--left` and `--right` (the advertised hostname - run `tandem` once or check
+`tandem doctor` to see a machine's name). For a MacBook Air, MacBook Pro,
+and Mac mini sitting left to right:
+
+```sh
+# MacBook Air (leftmost):
+tandem --right macbook-pro
+
+# MacBook Pro (middle):
+tandem --left macbook-air --right mac-mini
+
+# Mac mini (rightmost):
+tandem --left macbook-pro
+```
+
+Each adjacent pair pairs and encrypts independently - you'll type one
+pairing code per hop the first time. After that, just keep pushing: the
+cursor walks off the Air, across the Pro, and onto the mini, with the middle
+machine relaying input along the chain. The clipboard follows the cursor
+across all machines.
+
+Notes for chains:
+
+- Hostnames are matched case-insensitively; a machine not named in anyone's
+  `--left`/`--right` is ignored.
+- `--direction` and `--connect` are for two-machine mode; chains rely on
+  Bonjour discovery.
+- If a middle machine quits, the two ends simply can't reach each other
+  until it returns - each hop reconnects automatically.
+
 ### First-time pairing
 
 On first connection, one machine prints a **6-digit pairing code** and the
@@ -145,6 +179,8 @@ instead, so you can run bare `tandem`:
 
 ```toml
 direction = "right"
+# left = "macbook-air"    # chain mode: named neighbors instead of direction
+# right = "mac-mini"
 port = 59483
 # connect = "192.168.1.20:59483"   # direct connect, skip mDNS
 clipboard = true
@@ -173,7 +209,9 @@ Options for `start`:
 
 | Option | Default | Description |
 |---|---|---|
-| `--direction {left,right}` | `right` | Which side the peer machine is on |
+| `--direction {left,right}` | `right` | Which side the peer machine is on (two-machine mode) |
+| `--left NAME` | - | Hostname of the machine on your left (chain mode) |
+| `--right NAME` | - | Hostname of the machine on your right (chain mode) |
 | `--port PORT` | `59483` | TCP port for peer communication |
 | `--connect HOST[:PORT]` | - | Connect directly, skipping mDNS discovery |
 | `--hostname NAME` | system hostname | Name advertised to the peer |
@@ -223,9 +261,11 @@ logs round-trip latency measurements.
 
 ## Known limitations
 
-- Exactly **two** machines per pair (no three-way chains yet).
+- Machines form a **row** (left-to-right chain); L-shaped or grid
+  arrangements of *machines* are not supported (multi-monitor arrangements
+  per machine are, including L-shapes).
 - macOS only.
-- Both machines must run the **same Tandem version** - the encrypted protocol
+- All machines must run the **same Tandem version** - the encrypted protocol
   refuses to talk to older releases, with a clear error telling you to update.
 - Drag-and-drop of files across machines is not possible (the clipboard is
   synced instead). A drag in progress blocks switching until you release the

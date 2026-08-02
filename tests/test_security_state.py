@@ -93,6 +93,29 @@ class TestStateMachine(unittest.TestCase):
         # A CONTROL_GRANT arriving while already CONTROLLED (glare) must fail
         self.assertFalse(sm.transition(ControlMode.CONTROLLING))
 
+    def test_relay_flow(self):
+        # Chain walk-through: controlled -> relaying -> controlled -> local
+        sm = StateMachine()
+        sm.transition(ControlMode.LOCAL)
+        sm.transition(ControlMode.CONTROLLED)
+        self.assertTrue(sm.transition(ControlMode.RELAYING))
+        self.assertTrue(sm.transition(ControlMode.CONTROLLED))
+        self.assertTrue(sm.transition(ControlMode.LOCAL))
+
+    def test_relay_session_teardown(self):
+        # The controller vanished while the cursor was downstream
+        sm = StateMachine()
+        sm.transition(ControlMode.LOCAL)
+        sm.transition(ControlMode.CONTROLLED)
+        sm.transition(ControlMode.RELAYING)
+        self.assertTrue(sm.transition(ControlMode.LOCAL))
+
+    def test_relaying_never_starts_from_local(self):
+        # Only a controlled machine can become a relay
+        sm = StateMachine()
+        sm.transition(ControlMode.LOCAL)
+        self.assertFalse(sm.transition(ControlMode.RELAYING))
+
     def test_listener_called(self):
         sm = StateMachine()
         calls = []

@@ -9,6 +9,7 @@ from tandem.protocol import (
     AuthChallengeMessage,
     AuthResponseMessage,
     ClipboardDataMessage,
+    ControlReleaseMessage,
     ControlRequestMessage,
     FlagsChangedMessage,
     GestureEventMessage,
@@ -73,6 +74,14 @@ class TestRoundTrip(unittest.TestCase):
         out = roundtrip(ControlRequestMessage(edge="left", cursor_y_pct=0.25))
         self.assertEqual(out.edge, "left")
         self.assertAlmostEqual(out.cursor_y_pct, 0.25, places=5)
+
+    def test_control_release_carries_height(self):
+        out = roundtrip(ControlReleaseMessage(cursor_y_pct=0.75))
+        self.assertAlmostEqual(out.cursor_y_pct, 0.75, places=5)
+
+    def test_control_release_empty_payload_defaults_to_center(self):
+        out = deserialize(MessageType.CONTROL_RELEASE, 1, b"")
+        self.assertAlmostEqual(out.cursor_y_pct, 0.5, places=5)
 
     def test_mouse_move(self):
         out = roundtrip(MouseMoveMessage(dx=-3.5, dy=12.0))

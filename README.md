@@ -52,6 +52,15 @@ tandem --direction left
 
 Type the pairing code when prompted, and slide your cursor across.
 
+**Three or more Macs?** Name each machine's neighbors instead and they form
+a chain the cursor walks across:
+
+```sh
+tandem --right macbook-pro                       # leftmost Mac
+tandem --left macbook-air --right mac-mini       # middle Mac
+tandem --left macbook-pro                        # rightmost Mac
+```
+
 macOS will require the **Accessibility** permission for your terminal app
 (System Settings → Privacy & Security → Accessibility). `tandem doctor` tells
 you if anything is missing.
@@ -60,12 +69,14 @@ you if anything is missing.
 
 <img src="https://raw.githubusercontent.com/visakhunnikrishnan/Tandem/main/docs/images/edges.png" alt="switching happens at the outer edge of the whole arrangement, never between your own monitors" width="820">
 
-Both machines run the identical program - no server, no client. They find
+Every machine runs the identical program - no server, no client. They find
 each other over Bonjour, prove themselves with a one-time pairing code, and
-stream input over an encrypted connection. Switching triggers only at the
+stream input over encrypted connections. Switching triggers only at the
 outer edge of your whole display arrangement, so moving between your own
-monitors never switches machines. The mechanisms - control modes, edge
-geometry, pairing and encryption, the wire protocol - are explained in
+monitors never switches machines. With three or more Macs in a chain, the
+middle machines relay input along, so the cursor walks from one end to the
+other. The mechanisms - control modes, edge geometry, chains and relay,
+pairing and encryption, the wire protocol - are explained in
 [docs/architecture.md](docs/architecture.md).
 
 ## Documentation
@@ -77,8 +88,9 @@ geometry, pairing and encryption, the wire protocol - are explained in
 
 ## Status & limitations
 
-Tandem is beta software, macOS-only, and pairs exactly two machines. Both
-machines must run the same version. See the
+Tandem is beta software and macOS-only. Machines connect in a left-to-right
+chain (two Macs need zero configuration; more just name their neighbors),
+and all machines must run the same version. See the
 [security model](docs/architecture.md#security-model) for the honest fine
 print on what the encryption does and doesn't protect against.
 

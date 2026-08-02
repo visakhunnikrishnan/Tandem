@@ -1,5 +1,18 @@
 # Changelog
 
+## Unreleased
+
+- Multi-Mac chains: control any number of Macs arranged in a row. Name each
+  machine's neighbors with `--left`/`--right` (or `left`/`right` in the
+  config file) and the cursor walks across all of them; middle machines
+  relay input along the chain, the clipboard follows, and each adjacent pair
+  keeps its own pairing and encryption. If a chain member drops out, the
+  session degrades gracefully - the cursor falls back to the previous
+  machine and no keys are left stuck anywhere.
+- Returning control now places the cursor at the height it left the other
+  screen, instead of a fixed park position.
+- Protocol v4 (breaking): all machines must update together.
+
 ## 0.3.0
 
 First public release.
