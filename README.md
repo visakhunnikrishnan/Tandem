@@ -10,6 +10,13 @@ Run `tandem` on two Macs sitting side by side, pair them once with a 6-digit
 code, then just push your cursor off the edge of one screen to control the
 other machine - clipboard included.
 
+Tandem exists because macOS's built-in Universal Control is flaky in daily
+use: devices stop seeing each other after sleep, reconnection is
+hit-or-miss, and when it silently fails there is nothing to inspect or
+restart. Tandem is the dependable alternative - explicit pairing, automatic
+reconnection, `tandem doctor` to diagnose, and logs you can actually read
+when something goes wrong.
+
 - **Zero configuration** - machines find each other via Bonjour; no IPs, no
   server (and `--connect host` for networks that block mDNS).
 - **Multi-monitor aware** - switching only happens at the outer edge of your
