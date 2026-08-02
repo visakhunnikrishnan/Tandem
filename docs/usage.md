@@ -27,9 +27,6 @@ Or with pip:
 python3 -m pip install tandem-kvm
 ```
 
-The PyPI package is named `tandem-kvm` (the plain `tandem` name belongs to an
-unrelated project); either way, the installed command is just `tandem`.
-
 Or from a source checkout:
 
 ```sh
@@ -192,7 +189,7 @@ cooldown_ms = 500
 
 Precedence: CLI flags override the config file, which overrides built-in
 defaults. `tandem doctor` shows whether the file was found and which keys it
-sets; unknown keys produce a warning, type errors are rejected.
+sets.
 
 ## Command reference
 
@@ -269,4 +266,5 @@ logs round-trip latency measurements.
   refuses to talk to older releases, with a clear error telling you to update.
 - Drag-and-drop of files across machines is not possible (the clipboard is
   synced instead). A drag in progress blocks switching until you release the
-  button, so you never lose a drop mid-flight.
+  button, so you never lose a drop mid-flight. For moving files between
+  machines, AirDrop remains the reliable option.
