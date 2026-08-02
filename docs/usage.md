@@ -2,7 +2,7 @@
 
 Tandem lets you control two Macs with one keyboard and trackpad. Run it on
 both machines, pair them once with a 6-digit code, and slide your cursor off
-the edge of one screen to control the other — with your clipboard following
+the edge of one screen to control the other - with your clipboard following
 you across.
 
 ## Requirements
@@ -46,7 +46,7 @@ Tandem captures and injects keyboard/mouse events, which macOS gates behind
 the Accessibility permission:
 
 1. Open **System Settings → Privacy & Security → Accessibility**
-2. Add and enable the app you run Tandem from — usually **Terminal** or
+2. Add and enable the app you run Tandem from - usually **Terminal** or
    **iTerm2** (if you installed with pipx/pip, it's still the terminal app
    that needs the permission, not Python itself)
 3. Some setups also require **Input Monitoring** for the same app
@@ -76,11 +76,11 @@ On the other Mac (whose peer is to the **left**):
 tandem --direction left
 ```
 
-The two directions must be complementary — Tandem warns you at connect time if
+The two directions must be complementary - Tandem warns you at connect time if
 both machines claim the peer is on the same side.
 
 The machines find each other automatically via Bonjour (mDNS); no IP addresses
-to type. macOS may ask to allow incoming network connections the first time —
+to type. macOS may ask to allow incoming network connections the first time -
 allow it.
 
 If your network blocks Bonjour (common on corporate or guest Wi‑Fi), skip
@@ -102,7 +102,7 @@ permissions). Subsequent connections authenticate automatically.
 
 If you mistype the code, the connection drops and retries with a fresh code.
 If one machine forgets the pairing (reinstall, cleared config), the pair
-automatically falls back to a fresh pairing code — no manual cleanup needed.
+automatically falls back to a fresh pairing code - no manual cleanup needed.
 
 ### Day-to-day use
 
@@ -110,18 +110,18 @@ automatically falls back to a fresh pairing code — no manual cleanup needed.
   let it rest there for a moment (50 ms by default). The cursor appears on the
   other machine at the matching height.
 - **Switch back**: push the cursor against the edge facing your original Mac.
-- **Clipboard**: text and images sync live — copy on one Mac, paste on the
+- **Clipboard**: text and images sync live - copy on one Mac, paste on the
   other, whichever machine you're currently controlling (disable with
   `--no-clipboard`).
 - **Quit**: `Ctrl+C` in the terminal running Tandem.
 
 Tandem runs in the foreground and stops when its terminal window closes, so
 keep a terminal tab open on each Mac while you use it. Running it as a
-background service that starts at login isn't supported yet — launchd
+background service that starts at login isn't supported yet - launchd
 support is planned.
 
 Disconnections (sleep, network blips, the other machine restarting) are
-handled automatically — Tandem reconnects with backoff as soon as the peer is
+handled automatically - Tandem reconnects with backoff as soon as the peer is
 reachable again, and never leaves keys or mouse buttons "stuck down" on the
 other machine.
 
@@ -131,7 +131,7 @@ Tandem is aware of your full display arrangement:
 
 <img src="images/edges.png" alt="seam vs outer edge on a multi-monitor arrangement" width="820">
 
-- Switching only triggers at the **outer** edge of the whole arrangement —
+- Switching only triggers at the **outer** edge of the whole arrangement -
   moving between your own monitors never switches machines.
 - The switch works from whichever display sits at that outer edge, including
   L-shaped and stacked arrangements.
@@ -175,7 +175,7 @@ Options for `start`:
 |---|---|---|
 | `--direction {left,right}` | `right` | Which side the peer machine is on |
 | `--port PORT` | `59483` | TCP port for peer communication |
-| `--connect HOST[:PORT]` | — | Connect directly, skipping mDNS discovery |
+| `--connect HOST[:PORT]` | - | Connect directly, skipping mDNS discovery |
 | `--hostname NAME` | system hostname | Name advertised to the peer |
 | `--dwell-ms MS` | `50` | How long the cursor must rest at the edge |
 | `--cooldown-ms MS` | `500` | Minimum time between switches |
@@ -193,16 +193,16 @@ above) and restart Tandem. Run `tandem doctor` to confirm.
 Both must be on the same network, and mDNS (Bonjour) must not be blocked.
 Check that the macOS firewall allows incoming connections for your terminal /
 Python, and that both machines run the same Tandem version. Corporate networks
-often filter mDNS — use `--connect <ip-of-other-mac>` to bypass discovery
+often filter mDNS - use `--connect <ip-of-other-mac>` to bypass discovery
 entirely (find the IP in System Settings → Network).
 
 **"Could not listen on port 59483"**
 Another Tandem instance is already running, or something else uses the port.
 Quit the other instance or pass `--port` (the same value on both machines is
-not required — each side advertises its own port).
+not required - each side advertises its own port).
 
 **Switching triggers when I move between my own monitors**
-This should not happen — edges between your own displays are ignored. If it
+This should not happen - edges between your own displays are ignored. If it
 does, run with `--debug` and
 [file an issue](https://github.com/visakhunnikrishnan/Tandem/issues)
 including your display arrangement (`tandem doctor` prints it).
@@ -225,7 +225,7 @@ logs round-trip latency measurements.
 
 - Exactly **two** machines per pair (no three-way chains yet).
 - macOS only.
-- Both machines must run the **same Tandem version** — the encrypted protocol
+- Both machines must run the **same Tandem version** - the encrypted protocol
   refuses to talk to older releases, with a clear error telling you to update.
 - Drag-and-drop of files across machines is not possible (the clipboard is
   synced instead). A drag in progress blocks switching until you release the

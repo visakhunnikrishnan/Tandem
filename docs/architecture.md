@@ -1,6 +1,6 @@
 # How Tandem works
 
-Tandem is a peer-to-peer software KVM for macOS. Both machines run the same
+Tandem is a peer-to-peer software KVM (keyboard, video, mouse) for macOS. Both machines run the same
 program - there is no server and no client. Each instance discovers its peer on
 the local network, proves it is talking to *your* other Mac, and then streams
 captured keyboard/mouse input over an encrypted TCP connection. This document
