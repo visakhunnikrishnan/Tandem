@@ -6,7 +6,7 @@ build-backend = "setuptools.build_meta"
 # Published as tandem-kvm (PyPI's "tandem" is an unrelated project);
 # the import package and CLI command are both still `tandem`.
 name = "tandem-kvm"
-version = "0.3.0"
+version = "0.1.0"
 description = "Control multiple Macs with one keyboard and trackpad over your local network"
 readme = "README.md"
 license = "MIT"

@@ -6,6 +6,8 @@ local network.**
 [![CI](https://github.com/visakhunnikrishnan/Tandem/actions/workflows/ci.yml/badge.svg)](https://github.com/visakhunnikrishnan/Tandem/actions/workflows/ci.yml)
 [![License](https://img.shields.io/github/license/visakhunnikrishnan/Tandem)](https://github.com/visakhunnikrishnan/Tandem/blob/main/LICENSE)
 
+<img src="https://raw.githubusercontent.com/visakhunnikrishnan/Tandem/main/docs/images/demo.gif" alt="two Macs pairing in the terminal, then one cursor sliding across both" width="820">
+
 Run `tandem` on two Macs sitting side by side, pair them once with a 6-digit
 code, then just push your cursor off the edge of one screen to control the
 other machine - clipboard included.
@@ -81,10 +83,8 @@ pairing and encryption, the wire protocol - are explained in
 
 ## Documentation
 
-- [Usage guide](docs/usage.md) - installation, permissions, CLI reference,
-  multi-monitor behavior, troubleshooting.
-- [How Tandem works](docs/architecture.md) - mechanisms, protocol, and the
-  security model.
+- [Usage guide](docs/usage.md)
+- [How Tandem works](docs/architecture.md)
 
 ## Status & limitations
 
@@ -96,6 +96,8 @@ print on what the encryption does and doesn't protect against.
 
 ## Development
 
+Requires Python 3.11+.
+
 ```sh
 git clone https://github.com/visakhunnikrishnan/Tandem.git && cd Tandem
 python3 -m venv .venv
@@ -103,9 +105,6 @@ python3 -m venv .venv
 .venv/bin/python -m unittest discover -s tests   # run the test suite
 .venv/bin/ruff check tandem tests                # lint
 ```
-
-CI runs lint, the full test suite, and a coverage gate on every push and pull
-request (macOS runners, Python 3.11–3.13).
 
 ## License
 
