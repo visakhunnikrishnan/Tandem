@@ -129,6 +129,8 @@ other machine.
 
 Tandem is aware of your full display arrangement:
 
+<img src="images/edges.png" alt="seam vs outer edge on a multi-monitor arrangement" width="820">
+
 - Switching only triggers at the **outer** edge of the whole arrangement —
   moving between your own monitors never switches machines.
 - The switch works from whichever display sits at that outer edge, including

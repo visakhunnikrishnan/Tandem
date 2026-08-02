@@ -21,7 +21,6 @@ def main(argv: list[str] | None = None) -> None:
 
         sys.exit(run_doctor())
 
-    # start
     config = config_from_args(args)
 
     logging.basicConfig(
