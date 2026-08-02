@@ -18,6 +18,8 @@ CONFIG_FILE = Path.home() / ".config" / "tandem" / "config.toml"
 # Allowed config-file keys and their required TOML types
 _FILE_KEYS = {
     "direction": str,
+    "left": str,
+    "right": str,
     "port": int,
     "hostname": str,
     "connect": str,
@@ -32,7 +34,11 @@ _FILE_KEYS = {
 class TandemConfig:
     """Runtime configuration for a Tandem peer."""
 
-    direction: str = "right"  # Which side the peer is on: "left" or "right"
+    direction: str = "right"  # Two-machine mode: which side the peer is on
+    # Chain mode: named neighbor per edge. Setting either switches Tandem to
+    # named-neighbor matching; `direction` is then ignored.
+    left_neighbor: str | None = None
+    right_neighbor: str | None = None
     port: int = DEFAULT_PORT
     hostname: str = field(default_factory=socket.gethostname)
     connect_host: str | None = None  # manual peer address (disables mDNS)
@@ -47,8 +53,29 @@ class TandemConfig:
     log_level: str = "WARNING"
 
     @property
+    def chain_mode(self) -> bool:
+        """True when neighbors are configured by name (--left/--right)."""
+        return self.left_neighbor is not None or self.right_neighbor is not None
+
+    @property
+    def neighbors(self) -> dict[str, str | None]:
+        """Active sides -> configured neighbor hostname (None = accept any).
+
+        Two-machine mode has one wildcard side (from `direction`); chain mode
+        has one entry per named neighbor.
+        """
+        if self.chain_mode:
+            sides: dict[str, str | None] = {}
+            if self.left_neighbor:
+                sides["left"] = self.left_neighbor
+            if self.right_neighbor:
+                sides["right"] = self.right_neighbor
+            return sides
+        return {self.direction: None}
+
+    @property
     def switch_edge(self) -> str:
-        """The screen edge that triggers a switch to the peer."""
+        """Two-machine mode: the screen edge that triggers a switch."""
         return self.direction
 
 
@@ -118,7 +145,21 @@ def _add_start_args(parser: argparse.ArgumentParser) -> None:
         "--direction",
         choices=["left", "right"],
         default=None,
-        help="Which side the peer machine is on (default: right)",
+        help="Which side the peer machine is on (two-machine mode, "
+        "default: right)",
+    )
+    parser.add_argument(
+        "--left",
+        metavar="NAME",
+        default=None,
+        help="Hostname of the machine on your left (chain mode; combine "
+        "with --right on middle machines)",
+    )
+    parser.add_argument(
+        "--right",
+        metavar="NAME",
+        default=None,
+        help="Hostname of the machine on your right (chain mode)",
     )
     parser.add_argument(
         "--port",
@@ -199,6 +240,16 @@ def config_from_args(
             return cli_value
         return file_cfg.get(file_key, default)
 
+    left = pick(getattr(args, "left", None), "left", None)
+    right = pick(getattr(args, "right", None), "right", None)
+    if (left or right) and args.direction is not None:
+        raise SystemExit(
+            "error: --direction is for two-machine mode; with --left/--right "
+            "the sides are already explicit — drop --direction"
+        )
+    if left and right and left.lower() == right.lower():
+        raise SystemExit("error: --left and --right cannot name the same machine")
+
     direction = pick(args.direction, "direction", "right")
     if direction not in ("left", "right"):
         raise SystemExit(
@@ -223,6 +274,8 @@ def config_from_args(
 
     config = TandemConfig(
         direction=direction,
+        left_neighbor=left,
+        right_neighbor=right,
         port=port,
         edge_dwell_ms=dwell_ms,
         edge_cooldown_ms=cooldown_ms,
@@ -236,6 +289,11 @@ def config_from_args(
 
     connect = pick(args.connect, "connect", None)
     if connect:
+        if config.chain_mode:
+            raise SystemExit(
+                "error: --connect is for two-machine --direction mode; "
+                "chains rely on Bonjour discovery"
+            )
         config.connect_host, config.connect_port = _parse_connect(connect)
 
     return config

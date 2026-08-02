@@ -1,10 +1,12 @@
 # How Tandem works
 
-Tandem is a peer-to-peer software KVM (keyboard, video, mouse) for macOS. Both machines run the same
-program - there is no server and no client. Each instance discovers its peer on
-the local network, proves it is talking to *your* other Mac, and then streams
-captured keyboard/mouse input over an encrypted TCP connection. This document
-explains the mechanisms; for day-to-day usage see the
+Tandem is a peer-to-peer software KVM (keyboard, video, mouse) for macOS.
+Every machine runs the same program - there is no server and no client. Each
+instance discovers its neighbors on the local network, proves it is talking
+to *your* Macs, and then streams captured keyboard/mouse input over
+encrypted TCP connections. Two machines pair up with zero configuration;
+three or more form a **chain**, and the cursor walks from one end to the
+other. This document explains the mechanisms; for day-to-day usage see the
 [usage guide](usage.md).
 
 ## Control modes
@@ -17,12 +19,48 @@ or neither in charge:
 
 - **LOCAL** - input is yours; only cursor positions are watched for edge hits.
 - **CONTROLLING** - every input event is suppressed locally and forwarded to
-  the peer; the local cursor is parked and hidden.
-- **CONTROLLED** - the peer's events are injected; your own input still works.
+  a neighbor; the local cursor is parked and hidden.
+- **CONTROLLED** - a neighbor's events are injected; your own input still
+  works.
+- **RELAYING** - the cursor has walked across this machine onto the next one
+  in the chain; the controller's events pass straight through, one hop along.
 
 Side effects that must never be skipped - releasing held keys, restoring the
 cursor - hang off these transitions rather than individual network messages, so
 they run on every path out of a mode, including disconnects and crashes.
+
+## Chains
+
+With three or more Macs, each machine is configured with a named neighbor
+per edge (`--left`/`--right`); adjacent machines pair and encrypt exactly as
+a two-machine setup does - there is no coordinator, only pairs:
+
+<img src="images/chain.png" alt="a three-machine chain: controlling, relaying, controlled" width="860">
+
+The mechanism is **hop-by-hop handoff**. When the remote cursor reaches a
+controlled machine's *far* edge, that machine requests control of its next
+neighbor, hands the cursor over, and drops into RELAYING - from then on it
+forwards the controller's input verbatim, without injecting anything
+locally. The controller never needs to know how long the chain is: it keeps
+sending events to its adjacent neighbor exactly as in a two-machine session.
+Releases unwind the same way, hop by hop, and the release message carries
+the cursor height so re-entry lands at the matching position.
+
+Failure handling favors the person at the keyboard:
+
+- If a machine in the *middle* dies while relaying, its upstream neighbor
+  forwards a release down the remaining chain and everyone returns to LOCAL
+  cleanly - no stuck keys anywhere.
+- If the machine at the *end* dies while being controlled, the cursor simply
+  falls back onto the relay's screen; the controller's session continues
+  without noticing.
+- If the *controller* dies, the release propagates down the chain and every
+  machine cleans up its injected input.
+
+Clipboard changes travel the whole chain the same way: each machine applies
+an incoming clipboard and forwards it one hop away from where it came, so
+every Mac converges on the same clipboard while the content-hash dedup
+prevents echoes and re-sends.
 
 ## Switching at the edge
 
@@ -52,10 +90,14 @@ Tandem understands your whole display arrangement, not just "the screen":
 
 Each instance advertises itself over Bonjour (mDNS) with a per-run unique
 instance id, so two machines with identical hostnames can never mistake
-themselves for a peer. Every usable interface address is advertised, and the
-connecting side dials LAN addresses before VPN/overlay ones - a VPN interface
-can never mask the real local path. Where mDNS is blocked, `--connect host`
-skips discovery and dials directly.
+themselves for a peer. In two-machine mode any discovered Tandem peer is
+accepted on the configured side; in chain mode a discovered machine is
+matched against the configured neighbor names, and hostnames are
+authoritative - an unknown machine is ignored. Every usable interface
+address is advertised, and the connecting side dials LAN addresses before
+VPN/overlay ones - a VPN interface can never mask the real local path. Where
+mDNS is blocked, `--connect host` skips discovery and dials directly
+(two-machine mode only).
 
 Because both sides discover each other at the same time, both could connect
 simultaneously and each reject the other's attempt - *connection glare*. The
@@ -154,9 +196,10 @@ of failing strangely later.
 Everything that doesn't need real input permissions runs in CI on macOS
 runners across Python 3.11-3.13: protocol round-trips for every message type,
 multi-monitor geometry on injected arrangements, the full
-handshake-to-encrypted-session path between two real instances over loopback
-TCP (including a wire sniff proving plaintext never appears after AUTH_OK),
-edge-detection timing under a fake clock, and stuck-input release on
-disconnect. What requires a logged-in session with Accessibility permission -
+handshake-to-encrypted-session path between real instances over loopback
+TCP (including a wire sniff proving plaintext never appears after AUTH_OK,
+and a three-instance chain exercising walk-through relay, clipboard
+propagation, and mid-chain failure), edge-detection timing under a fake
+clock, and stuck-input release on disconnect. What requires a logged-in session with Accessibility permission -
 live event capture, cursor warping, real mDNS - is validated manually between
 two machines.

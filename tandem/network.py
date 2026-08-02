@@ -314,7 +314,8 @@ class ConnectionListener:
         self._server_sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
         self._server_sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
         self._server_sock.bind(("", self._port))
-        self._server_sock.listen(1)
+        # Chains can have both neighbors dialing in near-simultaneously
+        self._server_sock.listen(2)
         self._server_sock.settimeout(1.0)
         self._running = True
 

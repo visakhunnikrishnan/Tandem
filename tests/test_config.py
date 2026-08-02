@@ -68,6 +68,50 @@ class TestPrecedence(unittest.TestCase):
             config_from_args(parse([]), file_cfg={"direction": "up"})
 
 
+class TestChainMode(unittest.TestCase):
+    def test_direction_mode_has_one_wildcard_side(self):
+        cfg = config_from_args(parse(["--direction", "left"]), file_cfg={})
+        self.assertFalse(cfg.chain_mode)
+        self.assertEqual(cfg.neighbors, {"left": None})
+
+    def test_left_and_right_neighbors(self):
+        cfg = config_from_args(
+            parse(["--left", "mac-air", "--right", "mac-mini"]), file_cfg={}
+        )
+        self.assertTrue(cfg.chain_mode)
+        self.assertEqual(
+            cfg.neighbors, {"left": "mac-air", "right": "mac-mini"}
+        )
+
+    def test_single_named_neighbor(self):
+        cfg = config_from_args(parse(["--right", "mac-mini"]), file_cfg={})
+        self.assertEqual(cfg.neighbors, {"right": "mac-mini"})
+
+    def test_neighbors_from_file(self):
+        cfg = config_from_args(
+            parse([]), file_cfg={"left": "mac-air", "right": "mac-mini"}
+        )
+        self.assertTrue(cfg.chain_mode)
+
+    def test_direction_conflicts_with_neighbors(self):
+        with self.assertRaises(SystemExit):
+            config_from_args(
+                parse(["--direction", "right", "--left", "mac-air"]), file_cfg={}
+            )
+
+    def test_same_machine_both_sides_rejected(self):
+        with self.assertRaises(SystemExit):
+            config_from_args(
+                parse(["--left", "mac-air", "--right", "MAC-AIR"]), file_cfg={}
+            )
+
+    def test_connect_rejected_in_chain_mode(self):
+        with self.assertRaises(SystemExit):
+            config_from_args(
+                parse(["--left", "mac-air", "--connect", "10.0.0.2"]), file_cfg={}
+            )
+
+
 class TestConnectParsing(unittest.TestCase):
     def test_host_only(self):
         cfg = config_from_args(parse(["--connect", "192.168.1.20"]), file_cfg={})

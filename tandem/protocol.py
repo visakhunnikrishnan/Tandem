@@ -17,7 +17,7 @@ import struct
 import threading
 from dataclasses import dataclass
 
-PROTOCOL_VERSION = 3  # v3: session encryption after auth (breaking)
+PROTOCOL_VERSION = 4  # v4: multi-Mac chains — relay + release carries height
 
 # Header: length(4) + type(1) + seq(4) = 9 bytes on the wire
 # But 'length' covers type(1) + seq(4) + payload, so min length value = 5
@@ -80,6 +80,7 @@ _BB = struct.Struct("!BB")  # mouse button
 _HQ = struct.Struct("!HQ")  # key event / flags changed
 _D = struct.Struct("!d")  # ping/pong timestamp
 _BF = struct.Struct("!Bf")  # control request
+_F = struct.Struct("!f")  # control release cursor height
 _HH = struct.Struct("!HH")  # auth challenge lengths
 _H = struct.Struct("!H")
 _I = struct.Struct("!I")
@@ -230,7 +231,18 @@ class ControlGrantMessage(Message):
 
 @dataclass
 class ControlReleaseMessage(Message):
+    """Release control back to the sender's controller.
+
+    cursor_y_pct is where the cursor left the releasing machine's desktop
+    (fraction of its display union height), so the receiving side can place
+    the cursor at the matching height instead of a fixed park position.
+    """
+
+    cursor_y_pct: float = 0.5
     msg_type: MessageType = MessageType.CONTROL_RELEASE
+
+    def to_payload(self) -> bytes:
+        return _F.pack(self.cursor_y_pct)
 
 
 @dataclass
@@ -456,7 +468,11 @@ def deserialize(msg_type: MessageType, seq: int, payload: bytes) -> Message:
         return ControlGrantMessage(seq=seq)
 
     if msg_type == MessageType.CONTROL_RELEASE:
-        return ControlReleaseMessage(seq=seq)
+        if len(payload) >= 4:
+            (y_pct,) = _F.unpack_from(payload, 0)
+        else:
+            y_pct = 0.5
+        return ControlReleaseMessage(seq=seq, cursor_y_pct=y_pct)
 
     if msg_type == MessageType.GESTURE_EVENT:
         (data_len,) = _I.unpack_from(payload, 0)

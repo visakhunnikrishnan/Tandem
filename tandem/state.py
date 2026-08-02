@@ -19,20 +19,31 @@ _VALID_TRANSITIONS: set[tuple["ControlMode", "ControlMode"]] = {
     ("LOCAL", "CONTROLLED"),
     # Peer releases control
     ("CONTROLLED", "LOCAL"),
+    # The remote cursor walks off our far edge onto the next machine in the
+    # chain; we keep receiving the controller's input and forward it along
+    ("CONTROLLED", "RELAYING"),
+    # The downstream machine releases back; the cursor is on our screen again
+    ("RELAYING", "CONTROLLED"),
+    # The controlling session ended while the cursor was downstream
+    ("RELAYING", "LOCAL"),
     # Peer disconnects from any state
     ("LOCAL", "DISCONNECTED"),
     ("CONTROLLING", "DISCONNECTED"),
     ("CONTROLLED", "DISCONNECTED"),
+    ("RELAYING", "DISCONNECTED"),
 }
 
 
 class ControlMode(enum.Enum):
-    """The four operating modes of a Tandem peer."""
+    """The operating modes of a Tandem peer."""
 
     DISCONNECTED = "DISCONNECTED"
     LOCAL = "LOCAL"
     CONTROLLING = "CONTROLLING"
     CONTROLLED = "CONTROLLED"
+    # Chain relay: input arrives from the neighbor on one side and is
+    # forwarded to the neighbor on the other; our own screen is not involved
+    RELAYING = "RELAYING"
 
 
 class StateMachine:
