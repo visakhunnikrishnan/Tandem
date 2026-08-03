@@ -1,9 +1,7 @@
-<img src="https://raw.githubusercontent.com/visakhunnikrishnan/Tandem/main/docs/images/banner.jpg" alt="Tandem - one keyboard and trackpad, all your Macs" width="100%">
-
 [![CI](https://github.com/visakhunnikrishnan/Tandem/actions/workflows/ci.yml/badge.svg)](https://github.com/visakhunnikrishnan/Tandem/actions/workflows/ci.yml)
 [![License](https://img.shields.io/github/license/visakhunnikrishnan/Tandem)](https://github.com/visakhunnikrishnan/Tandem/blob/main/LICENSE)
 
-<img src="https://raw.githubusercontent.com/visakhunnikrishnan/Tandem/main/docs/images/demo.gif" alt="two Macs pairing in the terminal, then one cursor sliding across both" width="820">
+<img src="https://raw.githubusercontent.com/visakhunnikrishnan/Tandem/main/docs/images/banner.jpg" alt="Tandem - one keyboard and trackpad, all your Macs" width="100%">
 
 Run `tandem` on two Macs sitting side by side, pair them once with a 6-digit
 code, then just push your cursor off the edge of one screen to control the
@@ -26,6 +24,8 @@ when something goes wrong.
   and ChaCha20-Poly1305 session encryption on everything that follows.
 - **Resilient** - automatic reconnection after sleep or network blips, and no
   stuck keys or hidden cursors if a connection drops mid-action.
+
+<img src="https://raw.githubusercontent.com/visakhunnikrishnan/Tandem/main/docs/images/demo.gif" alt="two Macs pairing in the terminal, then one cursor sliding across both" width="820">
 
 ## Quick start
 
