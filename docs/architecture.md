@@ -68,15 +68,17 @@ When a switch triggers:
 
 What happens when it does:
 
-- The cursor **enters at the matching height** on the other machine, snapped
-  onto a display that actually reaches that edge - never into the dead zone
-  of an L-shaped layout.
+- The cursor **enters at the matching height**: it appears on the other
+  machine at about the same height it left from, and if that spot falls in
+  an empty gap of the monitor arrangement where there is no screen, it is
+  nudged onto the nearest real display so the cursor never disappears.
 - Movement crosses the wire as **relative deltas**, not positions, so
   different resolutions and layouts compose naturally.
 
-Two reliability details: display changes (plugging a monitor in or out) are
-picked up mid-session, and Tandem tags the events it injects so its own
-synthetic input can never re-trigger its own edge detection.
+Two reliability details: you can plug in or unplug a monitor while Tandem is
+running and it adjusts immediately, and Tandem marks the synthetic input
+events it creates so it never mistakes its own injected input for you
+pushing the cursor against an edge - which would cause accidental switches.
 
 ## Chains
 
@@ -105,18 +107,23 @@ Failure handling favors the person at the keyboard:
 
 | Who disappears | What happens |
 |---|---|
-| A **middle** machine (relaying) | The release propagates down the rest of the chain; everyone returns to LOCAL with no stuck keys. |
+| A **middle** machine (relaying) | The remaining machines are told one after another that the session is over; each returns to controlling itself, and any keys held down remotely are released instead of staying pressed. |
 | The **end** machine (controlled) | The cursor falls back onto the relay's screen; the session continues unnoticed. |
 | The **controller** | The release propagates down the chain; every machine cleans up its injected input. |
 
 The clipboard travels the chain the same way: each machine applies an
 incoming clipboard and forwards it one hop onward, so every Mac converges on
-the same content. A content hash prevents echoes and re-sends.
+the same content. Each machine also remembers a fingerprint (hash) of the
+last clipboard content it saw, so it can tell "I already have this" and
+won't send it back or pass it around again - the same copy never bounces
+between machines forever.
 
 ## Finding each other
 
-**In short:** machines find each other over Bonjour, decide deterministically
-who connects to whom, and reconnect on their own after any interruption.
+**In short:** machines find each other over
+[Bonjour](https://en.wikipedia.org/wiki/Bonjour_%28software%29), decide
+deterministically who connects to whom, and reconnect on their own after any
+interruption.
 
 **Discovery.** Each instance advertises itself over Bonjour (mDNS) with a
 per-run unique instance id, so two machines with identical hostnames can
