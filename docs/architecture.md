@@ -13,15 +13,16 @@ This document explains the mechanisms. For day-to-day usage see the
 [usage guide](usage.md).
 
 **Contents:**
-[Control modes](#control-modes) ·
-[Switching at the edge](#switching-at-the-edge) ·
-[Chains](#chains) ·
-[Finding each other](#finding-each-other) ·
-[Pairing and encryption](#pairing-and-encryption) ·
-[On the wire](#on-the-wire) ·
-[Staying healthy](#staying-healthy) ·
-[Security model](#security-model) ·
-[Testing](#testing)
+
+- [Control modes](#control-modes)
+- [Switching at the edge](#switching-at-the-edge)
+- [Chains](#chains)
+- [Finding each other](#finding-each-other)
+- [Pairing and encryption](#pairing-and-encryption)
+- [On the wire](#on-the-wire)
+- [Staying healthy](#staying-healthy)
+- [Security model](#security-model)
+- [Testing](#testing)
 
 ## Control modes
 
@@ -38,8 +39,11 @@ valid transitions between them are allowed.
 | **RELAYING** | The cursor has walked across this machine onto the next one. Input passes straight through. |
 | **DISCONNECTED** | No peer is connected. |
 
-Because transitions are validated, a stray or duplicated control message can
-never leave both machines controlled, or neither in charge.
+Control messages can arrive late, duplicated, or out of order. Each machine
+therefore validates every requested mode change against its current mode and
+discards invalid ones. This makes inconsistent states unreachable - for
+example, both machines simultaneously in CONTROLLED, each waiting for input
+from the other.
 
 Safety-critical side effects - releasing held keys, restoring the cursor -
 are attached to these transitions, not to individual network messages. That
