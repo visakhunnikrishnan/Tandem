@@ -22,7 +22,6 @@ This document explains the mechanisms. For day-to-day usage see the
 - [On the wire](#on-the-wire)
 - [Staying healthy](#staying-healthy)
 - [Security model](#security-model)
-- [Testing](#testing)
 
 ## Control modes
 
@@ -125,14 +124,15 @@ between machines forever.
 deterministically who connects to whom, and reconnect on their own after any
 interruption.
 
-**Discovery.** Each instance advertises itself over Bonjour (mDNS) with a
-per-run unique instance id, so two machines with identical hostnames can
-never mistake themselves for a peer. In two-machine mode, any discovered
-Tandem peer is accepted on the configured side. In chain mode, hostnames are
-authoritative: a machine not named as a neighbor is ignored. Every usable
-interface address is advertised, and LAN addresses are dialed before
-VPN/overlay ones. Where mDNS is blocked, `--connect host` skips discovery
-(two-machine mode only).
+**Discovery.** Every running instance announces itself on the local network
+over Bonjour (mDNS), tagged with an id unique to that run - so even two
+machines with the same hostname are always told apart. What gets accepted
+depends on the mode: with two machines, any Tandem peer that appears is
+accepted on the configured side; in a chain, only the machines named as
+neighbors are accepted and everything else is ignored. When connecting,
+Tandem tries plain LAN addresses before VPN ones, so a VPN interface never
+hides the faster direct path. If the network blocks mDNS entirely,
+`--connect host` dials the peer directly instead (two-machine mode only).
 
 **Avoiding connection glare.** Both sides discover each other at the same
 time, so both could connect at once and each reject the other's attempt. The
@@ -157,9 +157,11 @@ it never crosses the network. A machine you *can't* see can therefore never
 complete a pairing.
 
 **Every connection after.** The peer proves it still holds the pairing key
-via HMAC challenge-response with a fresh nonce (verified in constant time).
+via [HMAC](https://en.wikipedia.org/wiki/HMAC) challenge-response with a
+fresh nonce (verified in constant time).
 Both sides then derive **fresh session keys** - one per direction - from the
-pairing key and that nonce. All further traffic is ChaCha20-Poly1305
+pairing key and that nonce. All further traffic is
+[ChaCha20-Poly1305](https://en.wikipedia.org/wiki/ChaCha20-Poly1305)
 encrypted and authenticated.
 
 **Stale pairings heal themselves.** The challenge distinguishes "fresh
@@ -204,8 +206,11 @@ stuck keys or a hidden cursor behind.
 - **Clipboard without re-sends.** Content is read, hashed, and sent only
   when it genuinely changed - switching back and forth never re-transfers a
   10 MB screenshot. Text and images sync; transfers cap at 10 MB.
-- **Scroll fidelity.** Fractional trackpad deltas accumulate instead of
-  being truncated, so slow precise scrolling works remotely.
+- **Scroll fidelity.** When you scroll very slowly, the trackpad sends
+  movements smaller than one pixel (like 0.3 at a time). Instead of rounding
+  each one down to zero and losing them, Tandem adds the fractions up and
+  scrolls once they reach a whole pixel - so gentle scrolling still works on
+  the other machine.
 
 ## Security model
 
@@ -234,22 +239,3 @@ Honest caveats:
   peer's hostname, but cannot complete it without the code from your screen.
   Never type a code that isn't displayed on your own Mac.
 - Denial of service (connection spam, mDNS games) is not defended against.
-
-## Testing
-
-Everything that doesn't need real input permissions runs in CI on macOS
-runners, across Python 3.11-3.13:
-
-- Protocol round-trips for every message type.
-- Multi-monitor geometry on injected arrangements.
-- The full handshake-to-encrypted-session path between real instances over
-  loopback TCP, including a wire sniff proving plaintext never appears after
-  AUTH_OK.
-- A three-instance chain exercising walk-through relay, clipboard
-  propagation, and mid-chain failure.
-- Edge-detection timing under a fake clock, and stuck-input release on
-  disconnect.
-
-What requires a logged-in session with Accessibility permission - live event
-capture, cursor warping, real mDNS - is validated manually between real
-machines.
