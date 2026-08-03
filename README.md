@@ -1,5 +1,7 @@
 [![CI](https://github.com/visakhunnikrishnan/Tandem/actions/workflows/ci.yml/badge.svg)](https://github.com/visakhunnikrishnan/Tandem/actions/workflows/ci.yml)
-[![License](https://img.shields.io/github/license/visakhunnikrishnan/Tandem)](https://github.com/visakhunnikrishnan/Tandem/blob/main/LICENSE)
+[![PyPI](https://img.shields.io/pypi/v/tandem-kvm)](https://pypi.org/project/tandem-kvm/)
+[![Python versions](https://img.shields.io/pypi/pyversions/tandem-kvm)](https://pypi.org/project/tandem-kvm/)
+[![License](https://img.shields.io/pypi/l/tandem-kvm)](https://github.com/visakhunnikrishnan/Tandem/blob/main/LICENSE)
 
 <img src="https://raw.githubusercontent.com/visakhunnikrishnan/Tandem/main/docs/images/banner.jpg" alt="Tandem - one keyboard and trackpad, all your Macs" width="100%">
 
