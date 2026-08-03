@@ -61,7 +61,6 @@ def save_pairing(peer_hostname: str, key: bytes, salt: bytes) -> None:
         "salt": salt.hex(),
     }
     PAIRING_FILE.write_text(json.dumps(pairings, indent=2))
-    # Restrict permissions to owner only
     PAIRING_FILE.chmod(0o600)
     log.info("Saved pairing for %s", peer_hostname)
 

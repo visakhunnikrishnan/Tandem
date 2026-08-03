@@ -10,7 +10,6 @@ from tandem.screen import DisplayLayout
 
 log = logging.getLogger(__name__)
 
-# CGEvent types we care about
 _TAP_EVENTS = (
     Quartz.kCGEventMouseMoved,
     Quartz.kCGEventLeftMouseDown,

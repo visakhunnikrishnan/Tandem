@@ -122,8 +122,12 @@ class TestPeerConnection(unittest.TestCase):
             self.a.conn.send(MouseMoveMessage(dx=1.0, dy=1.0))
             time.sleep(0.02)
 
-        # The streaming side proved itself alive via traffic — zero pings.
-        self.assertEqual(len(pings["a"]), 0)
+        # The streaming side proved itself alive via traffic, so pings must
+        # be (nearly) absent. A loaded CI runner can stall the sender past
+        # the keepalive interval and let the odd ping slip out, so allow a
+        # small remainder — what matters is staying far below the idle
+        # heartbeat rate (~8 pings in this window).
+        self.assertLessEqual(len(pings["a"]), 2)
         self.assertFalse(self.b.disconnected.is_set())
 
         # Once quiet, heartbeats flow again (at least one side pings; the

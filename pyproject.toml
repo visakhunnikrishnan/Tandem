@@ -64,7 +64,7 @@ source = ["tandem"]
 show_missing = false
 skip_covered = false
 # run()/CFRunLoop, live CGEvent forwarding, and zeroconf networking need a
-# real two-machine session and are validated manually (see docs/architecture.md)
+# real two-machine session and are validated manually (see CONTRIBUTING.md)
 exclude_also = [
     "if __name__ == .__main__.:",
 ]
